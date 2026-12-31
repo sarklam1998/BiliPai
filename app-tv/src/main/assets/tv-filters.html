@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BiliPai TV · 过滤规则</title>
+<style>
+*{box-sizing:border-box}body{background:#10141e;color:#f1f4fc;font:16px/1.55 system-ui,sans-serif;margin:0}
+main{max-width:580px;margin:auto;padding:30px 22px}b{color:#88daff;font-size:15px}h1{font-size:27px;margin:6px 0}
+p{color:#bbc6d9;margin:8px 0 22px}label{display:block;font-weight:600;margin:15px 0 6px}
+textarea,button{width:100%;border-radius:12px;font:inherit;padding:12px}textarea{background:#1b2332;color:white;border:1px solid #415068}
+textarea:focus{outline:2px solid #88daff}button{margin:20px 0 8px;background:#88daff;color:#082237;font-weight:700;border:none}
+button:disabled{opacity:.5}output{color:#bbe6ff}fieldset{border:0;padding:0;margin:0;min-width:0}
+</style>
+<main>
+<b>BiliPai TV</b><h1>过滤规则</h1>
+<p>用逗号或换行分隔。关键词前加 = 表示完全匹配。保存后，由电视插件中心的开关决定是否生效。</p>
+<fieldset id="editor" disabled>
+<label for="titles">视频标题</label><textarea id="titles" maxlength="500" placeholder="例如：开箱，抽奖"></textarea>
+<label for="creators">UP 主名称</label><textarea id="creators" maxlength="500"></textarea>
+<label for="mids">UP 主 UID</label><textarea id="mids" maxlength="500" placeholder="仅填写数字，多个 UID 用逗号分隔"></textarea>
+<label for="danmaku">弹幕关键词</label><textarea id="danmaku" maxlength="500" placeholder="例如：剧透，=打卡"></textarea>
+<button id="save">保存到电视</button>
+</fieldset>
+<output id="result" role="status">正在连接电视…</output>
+</main>
+<script>
+const el=id=>document.getElementById(id), fields=['titles','creators','mids','danmaku'];
+const token=location.hash.slice(1);
+history.replaceState(null,'','/');
+async function sync(write){
+  el('editor').disabled=true;
+  try{
+    const rules={};
+    for(const id of fields) rules[id]=el(id).value.trim().replace(/[\r\n]+/g,',');
+    const response=await fetch('/rules',{method:write?'POST':'GET',cache:'no-store',
+      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:write?JSON.stringify(rules):undefined});
+    if(response.status===400){ el('result').textContent='请检查 UID 格式和规则长度。'; return; }
+    if(!response.ok) throw Error();
+    if(!write){
+      const data=await response.json();
+      for(const id of fields) el(id).value=data[id]||'';
+    }
+    el('result').textContent=write?'已保存到电视':'已连接，请保持电视管理页开启。';
+  }catch(e){
+    el('result').textContent='连接已失效，请回到电视重新扫码。';
+    if(!write) return;
+  }finally{if(write)el('editor').disabled=false}
+  if(!write)el('editor').disabled=false;
+}
+el('save').onclick=()=>sync(true);
+sync(false);
+</script>
+</html>

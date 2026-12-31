@@ -581,6 +581,7 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
         }
         TvSettingsPanel(stringResource(R.string.tv_filter_settings)) {
             val filters = state.filters
+            TvLanSettings(filters, onFilters)
             val fields = mapOf(R.string.tv_filter_titles to filters.titles,
                 R.string.tv_filter_creators to filters.creators, R.string.tv_filter_mids to filters.mids,
                 R.string.tv_filter_danmaku to filters.danmaku)
