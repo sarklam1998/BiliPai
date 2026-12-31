@@ -25,10 +25,32 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v6
-      - name: Install TV build tools
-        run: sdkmanager 'platforms;android-37.2' 'build-tools;37.0.0' 'build-tools;36.0.0'
+      - name: Prepare TV SDK packages on the runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Missing runner Android SDK}}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          missing=()
+          [[ -s "$sdk/platforms/android-37.2/android.jar" ]] || missing+=('platforms;android-37.2')
+          # AGP uses 36.0.0. Signing and release checks use 37.0.0.
+          for version in 36.0.0 37.0.0; do
+            bt="$sdk/build-tools/$version"
+            if [[ ! -x "$bt/aapt2" || ! -x "$bt/apksigner" || ! -x "$bt/zipalign" ]]; then
+              missing+=("build-tools;$version")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+            [[ -x "$manager" ]] || manager=$(command -v sdkmanager)
+            "$manager" --sdk_root="$sdk" --install "${missing[@]}"
+          fi
+          test -s "$sdk/platforms/android-37.2/android.jar"
+          test -x "$sdk/build-tools/36.0.0/aapt2"
+          for tool in aapt2 apksigner zipalign; do
+            test -x "$sdk/build-tools/37.0.0/$tool"
+          done
       - name: Test and assemble TV
         env:
           VARIANT: ${{ startsWith(github.ref, 'refs/tags/') && 'Release' || 'Debug' }}
