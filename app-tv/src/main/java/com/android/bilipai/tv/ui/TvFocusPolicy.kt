@@ -19,3 +19,14 @@ fun resolveTvPlayerBack(dialogOpen: Boolean, seeking: Boolean, controlsVisible: 
     controlsVisible -> TvPlayerBackAction.HideControls
     else -> TvPlayerBackAction.LeavePlayer
 }
+
+internal enum class HomeEntry { Hero, Continue, Grid }
+
+internal fun homeEntry(focusedId: String?, hasContinue: Boolean, hasHero: Boolean, hasGrid: Boolean): HomeEntry =
+    when {
+        hasHero && focusedId?.startsWith("hero:") == true -> HomeEntry.Hero
+        hasContinue && (focusedId == null || focusedId.startsWith("continue:")) -> HomeEntry.Continue
+        hasGrid && focusedId != null && !focusedId.startsWith("continue:") -> HomeEntry.Grid
+        hasHero -> HomeEntry.Hero
+        else -> HomeEntry.Continue
+    }

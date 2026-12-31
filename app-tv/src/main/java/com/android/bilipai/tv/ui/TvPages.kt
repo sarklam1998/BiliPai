@@ -88,13 +88,15 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun TvSearchInput(state: TvUiState, requester: FocusRequester, onSearch: (String) -> Unit,
-    onSuggest: (String) -> Unit = {}) {
+    onSuggest: (String) -> Unit = {}, navigationFocus: FocusRequester? = null) {
     val interactive = LocalTvInteractive.current
     var draft by rememberSaveable { mutableStateOf(state.query) }
     val submitFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     fun submit() { if (interactive && draft.isNotBlank()) { keyboard?.hide(); onSearch(draft) } }
-        LaunchedEffect(requester, interactive) { if (interactive) requester.requestFocus() }
+    LaunchedEffect(requester, interactive) {
+        if (interactive && state.catalog.items.isEmpty()) requester.requestFocus()
+    }
     // 实时联想（SearchRepository.getSuggest）：输入防抖 300ms；清空输入回落到历史/热词。
     LaunchedEffect(draft) { kotlinx.coroutines.delay(300); onSuggest(draft) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -108,6 +110,14 @@ internal fun TvSearchInput(state: TvUiState, requester: FocusRequester, onSearch
                     .tvGlass(TvUiTokens.shape(ContainerLevel.Card), sampleBackdrop = false).padding(18.dp)
                     .onPreviewKeyEvent { event ->
                         when (event.nativeKeyEvent.keyCode) {
+                            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                if (draft.isNotEmpty() || navigationFocus == null) return@onPreviewKeyEvent false
+                                if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                                    keyboard?.hide()
+                                    navigationFocus.requestFocus()
+                                }
+                                true
+                            }
                             KeyEvent.KEYCODE_DPAD_CENTER -> {
                                 if (event.nativeKeyEvent.action == KeyEvent.ACTION_UP) keyboard?.show()
                                 true
@@ -135,6 +145,11 @@ internal fun TvSearchInput(state: TvUiState, requester: FocusRequester, onSearch
                     field()
                 })
             TvAppButton(onClick = { submit() }, enabled = draft.isNotBlank(), modifier = Modifier.focusRequester(submitFocus)) { Text(stringResource(R.string.tv_screen_search)) }
+            if (draft.isNotEmpty()) {
+                TvAppButton(onClick = { draft = ""; requester.requestFocus() }) {
+                    Text(stringResource(R.string.tv_action_clear_search))
+                }
+            }
         }
         val suggestions = (if (draft.isNotBlank()) state.suggest
             else state.searchHistory.take(3) + state.trending.take(3)).distinct().take(5)

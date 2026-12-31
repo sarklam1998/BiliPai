@@ -84,6 +84,18 @@ data class TvCatalogState(
     val popularFilter: String = "popular", val regionTid: Int = 4,
 )
 
+internal val TvScreen.isCatalog: Boolean
+    get() = when (this) {
+        TvScreen.Home, TvScreen.Popular, TvScreen.Region, TvScreen.Following, TvScreen.Followings,
+        TvScreen.Space, TvScreen.Search, TvScreen.History, TvScreen.Folders, TvScreen.Favorites,
+        TvScreen.WatchLater -> true
+        TvScreen.Settings, TvScreen.Login, TvScreen.Detail, TvScreen.Player, TvScreen.Comments -> false
+    }
+
+// Keep pagination failures local to the affected page.
+internal val TvCatalogState.canAppend: Boolean
+    get() = hasMore && !loading && error == null
+
 enum class QrPhase { Loading, Waiting, Scanned, Expired, Success, Failed }
 data class TvQrState(val phase: QrPhase = QrPhase.Loading, val bitmap: Bitmap? = null, val error: String? = null)
 
@@ -167,8 +179,6 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         TvLocaleHelper.wrapContext(getApplication()).getString(id, *args)
 
     private var revision = 0L
-    // 自动分页失败后阻断继续自动请求，避免滚动位置未变时形成重试风暴；刷新/重试后解除
-    private var autoLoadBlocked = false
     private var continueJob: Job? = null
     private var actionJob: Job? = null
     private var commentsJob: Job? = null
@@ -478,14 +488,13 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     }
 
     fun loadMore() {
-        if (autoLoadBlocked) return
         val catalog = mutableState.value.catalog
-        if (!catalog.loading && catalog.hasMore) loadCatalog(reset = false)
+        if (catalog.canAppend) loadCatalog(reset = false)
     }
 
     private fun loadCatalog(reset: Boolean = false) {
         val route = mutableState.value.route
-        if (route.screen !in setOf(TvScreen.Home, TvScreen.Following, TvScreen.Followings, TvScreen.Space, TvScreen.Search, TvScreen.History, TvScreen.Folders, TvScreen.Favorites, TvScreen.WatchLater)) return
+        if (!route.screen.isCatalog) return
         if (route.screen in setOf(TvScreen.Following, TvScreen.Followings, TvScreen.History, TvScreen.Folders, TvScreen.Favorites, TvScreen.WatchLater)
             && TokenManager.sessDataCache.isNullOrBlank()) {
             mutableState.update { it.copy(catalog = it.catalog.copy(error = str(R.string.tv_error_qr_login_required), loading = false, hasMore = false)) }
@@ -496,7 +505,6 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         val previous = mutableState.value.catalog
         val page = if (reset) 1 else previous.page + 1
         val query = mutableState.value.query
-        if (reset) autoLoadBlocked = false
         mutableState.update { it.copy(catalog = it.catalog.copy(loading = true, error = null)) }
         contentJob = viewModelScope.launch {
             try {
@@ -571,8 +579,12 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 }
                 if (ticket != revision) return@launch
                 val validItems = items.filter { it.bvid.isNotBlank() || it.aid > 0 }
+                val base = if (reset) emptyList() else previous.items
+                val merged = (base + validItems).distinctBy { it.tvId() }
+                // A short or duplicate recommendation page must not start an infinite fetch loop.
+                if (route.screen == TvScreen.Home) hasMore = merged.size > base.size
                 mutableState.update { current -> current.copy(catalog = current.catalog.copy(
-                    items = ((if (reset) emptyList() else previous.items) + validItems).distinctBy { it.tvId() },
+                    items = merged,
                     folders = folders, users = users, space = space, offset = offset, loading = false, error = null, page = page,
                     hasMore = hasMore, historyCursor = cursor,
                     focusedId = if (reset) null else current.catalog.focusedId,
@@ -585,7 +597,6 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 throw cancelled
             } catch (error: Exception) {
                 if (ticket == revision) {
-                    if (!reset) autoLoadBlocked = true
                     if (isAuthenticationFailure(error)) { requestLogin("catalog"); return@launch }
                     mutableState.update { it.copy(catalog = it.catalog.copy(loading = false, error = error.message ?: str(R.string.tv_error_load_failed))) }
                 }
@@ -729,7 +740,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                             refreshAccount().join()
                             val action = pendingAction
                             val sameAccount = pendingOwner == null || pendingOwner == mutableState.value.account?.mid
-                            pendingAction = null; pendingOwner = null; autoLoadBlocked = false
+                            pendingAction = null; pendingOwner = null
                             savedState["pendingAction"] = null; savedState["pendingOwner"] = null
                             if (action != null && mutableState.value.route.screen == TvScreen.Login) {
                                 back()

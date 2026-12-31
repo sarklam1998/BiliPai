@@ -40,6 +40,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import android.view.KeyEvent
+import com.android.bilipai.tv.canAppend
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.TransformOrigin
@@ -122,10 +125,31 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
     }
     BackHandler(enabled = state.route.screen != TvScreen.Home && state.route.screen != TvScreen.Player) { backFromContent() }
     // 侧栏持有焦点时返回先回到内容（分层返回；后注册的 BackHandler 优先）
-    BackHandler(enabled = railHasFocus) { (focusReturn.requester ?: contentFocus).requestFocus() }
+    fun returnToContent() {
+        if (state.route.screen == TvScreen.Home && state.catalog.items.isEmpty() &&
+            state.continuing.isEmpty() && state.catalog.loading) return
+        if (focusReturn.requester?.requestFocus() != true) contentFocus.requestFocus()
+    }
+    BackHandler(enabled = railHasFocus) { returnToContent() }
 
     val hazeState = remember { HazeState() }
-    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }
+        .onPreviewKeyEvent { event ->
+            val key = event.nativeKeyEvent
+            when (key.keyCode) {
+                KeyEvent.KEYCODE_MENU -> {
+                    if (key.action == KeyEvent.ACTION_UP) {
+                        if (railHasFocus) returnToContent() else navigationFocus.requestFocus()
+                    }
+                    true
+                }
+                KeyEvent.KEYCODE_SEARCH -> {
+                    if (key.action == KeyEvent.ACTION_UP) viewModel.navigate(TvRoute(TvScreen.Search))
+                    true
+                }
+                else -> false
+            }
+        }) {
         CompositionLocalProvider(LocalTvHazeState provides hazeState) {
             // 氛围背景按屏幕取源：首页跟随轮播，详情页用当前视频封面（BV 式），其余页面无背景。
             val backdropUrl = when (state.route.screen) {
@@ -201,7 +225,8 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                 onRailFocusChanged = { railHasFocus = it },
                 onNavigate = { screen ->
                     if (state.route.screen == TvScreen.Detail) routeStateHolder.removeState(state.route.key)
-                    viewModel.navigate(TvRoute(screen), root = true)
+                    if (screen == state.route.screen) returnToContent()
+                    else viewModel.navigate(TvRoute(screen), root = true)
                 },
                 modifier = Modifier.align(Alignment.CenterStart),
             )
@@ -224,27 +249,35 @@ private fun TvHomeContent(
         return
     }
     val continuingFocus = remember { FocusRequester() }
-    val preferContinue = state.continuing.isNotEmpty() && (state.catalog.focusedId == null || state.catalog.focusedId.startsWith("continue:"))
+    val heroFocus = remember { FocusRequester() }
     // 轮播已展示推荐流前 N 个（TV_HERO_ITEM_COUNT），网格从其后开始，避免同一视频重复出现。
     val heroCount = state.catalog.items.take(TV_HERO_ITEM_COUNT).size
-    val gridCatalog = state.catalog.copy(items = state.catalog.items.drop(heroCount))
-    TvVideoGrid(gridCatalog, contentFocus, navigationFocus, model::openVideo,
-        { id -> model.focusItem(id, state.route.key) }, { index, offset -> model.saveScroll(index, offset, state.route.key) },
-        canLoadMore = state.catalog.hasMore && !state.catalog.loading && state.catalog.error == null, onLoadMore = model::loadMore,
-        showCoverProgress = true,
-        densityScale = state.gridDensity, onDensityChange = model::updateGridDensity,
-        headerFocus = continuingFocus, preferHeader = preferContinue,
-        header = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                // 海报式首屏：轮播容器与封面同为 16:9 满宽，封面完整铺满不裁切。
-                TvHeroCarousel(state.catalog.items, navigationFocus, model::playItem, model::openVideo, onAmbientChange,
-                    Modifier.fillMaxWidth().aspectRatio(16f / 9f), autoAdvanceEnabled = autoAdvanceEnabled && LocalTvInteractive.current)
-                TvContinueRow(state.continuing, state.catalog.focusedId, continuingFocus, navigationFocus,
-                    model::playItem, { model.focusItem(it, state.route.key) })
-                Text(stringResource(R.string.tv_recommended_for_you), style = MaterialTheme.typography.titleLarge)
-                state.catalog.error?.let { Text(it, color = MaterialTheme.colorScheme.error); TvAppButton(model::refresh) { Text(stringResource(R.string.tv_action_retry)) } }
-            }
-        })
+    val gridCatalog = state.catalog.copy(items = state.catalog.items.drop(heroCount),
+        focusedIndex = (state.catalog.focusedIndex - heroCount).coerceAtLeast(0))
+    val entry = homeEntry(state.catalog.focusedId, state.continuing.isNotEmpty(), heroCount > 0, gridCatalog.items.isNotEmpty())
+    key(state.catalog.resetVersion) {
+        TvVideoGrid(gridCatalog, contentFocus, navigationFocus, model::openVideo,
+            { id -> model.focusItem(id, state.route.key) }, { index, offset -> model.saveScroll(index, offset, state.route.key) },
+            canLoadMore = state.catalog.page > 0 && state.catalog.canAppend, onLoadMore = model::loadMore,
+            showCoverProgress = true,
+            densityScale = state.gridDensity, onDensityChange = model::updateGridDensity,
+            headerFocus = if (entry == HomeEntry.Continue) continuingFocus else heroFocus, preferHeader = entry != HomeEntry.Grid,
+            header = {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TvHeroCarousel(state.catalog.items, navigationFocus, model::playItem, model::openVideo, onAmbientChange,
+                        Modifier.fillMaxWidth().aspectRatio(3.3f), autoAdvanceEnabled = autoAdvanceEnabled && LocalTvInteractive.current,
+                        entryFocus = heroFocus, entryId = state.catalog.focusedId,
+                        onFocused = { model.focusItem(it, state.route.key) }, onRefresh = model::refresh)
+                    TvContinueRow(state.continuing, state.catalog.focusedId, continuingFocus, navigationFocus,
+                        model::playItem, { model.focusItem(it, state.route.key) })
+                    Text(stringResource(R.string.tv_recommended_for_you), style = MaterialTheme.typography.titleLarge)
+                    if (heroCount == 0 && !state.catalog.loading && state.catalog.error == null) {
+                        TvAppButton(model::refresh) { Text(stringResource(R.string.tv_action_refresh)) }
+                    }
+                    state.catalog.error?.let { Text(it, color = MaterialTheme.colorScheme.error); TvAppButton(model::refresh) { Text(stringResource(R.string.tv_action_retry)) } }
+                }
+            })
+    }
 }
 
 /** 分区目录：与手机端 HomeCategory 对齐，直播、追番除外。 */
@@ -387,7 +420,7 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
             }
         }
         if (state.route.screen == TvScreen.Search) {
-            TvSearchInput(state, contentFocus, model::search, onSuggest = model::querySuggest)
+            TvSearchInput(state, contentFocus, model::search, onSuggest = model::querySuggest, navigationFocus = navigationFocus)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 TvAppButton(onClick = { searchFilterDialog = "order" }) { Text(stringResource(R.string.tv_sort_label_format, state.catalog.searchOrder.tvLocalizedLabel())) }
                 TvAppButton(onClick = { searchFilterDialog = "duration" }) { Text(stringResource(R.string.tv_duration_label_format, state.catalog.searchDuration.tvLocalizedLabel())) }
@@ -432,7 +465,7 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
             state.catalog.items.isNotEmpty() -> key(state.catalog.resetVersion) { TvVideoGrid(state.catalog, if (state.route.screen == TvScreen.Search) remember { FocusRequester() } else contentFocus, navigationFocus,
                 { if (state.catalog.managing) managedItem = it else model.openVideo(it) }, { id -> model.focusItem(id, state.route.key) },
                 { index, offset -> model.saveScroll(index, offset, state.route.key) }, Modifier.weight(1f),
-                canLoadMore = state.catalog.hasMore && !state.catalog.loading && state.catalog.error == null, onLoadMore = model::loadMore,
+                canLoadMore = state.catalog.page > 0 && state.catalog.canAppend, onLoadMore = model::loadMore,
                 densityScale = state.gridDensity, onDensityChange = model::updateGridDensity,
                 requestInitialFocus = state.resumeAction != "follow",
                 supportingContent = if (state.route.screen == TvScreen.Following) { video ->
@@ -444,7 +477,9 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                     stringResource(if (state.catalog.hasMore) R.string.tv_action_load_next_page else R.string.tv_action_refresh), if (state.catalog.hasMore) model::loadMore else model::refresh,
                     contentFocus, Modifier.weight(1f), requestInitialFocus = state.resumeAction != "follow")
             }
-            state.route.screen == TvScreen.Search && !state.catalog.loading && state.catalog.error == null && state.catalog.page > 0 -> TvStateFeedback(stringResource(R.string.tv_search_no_results), stringResource(R.string.tv_action_search_again), model::refresh, contentFocus, Modifier.weight(1f))
+            state.route.screen == TvScreen.Search && !state.catalog.loading && state.catalog.error == null && state.catalog.page > 0 -> TvStateFeedback(
+                stringResource(R.string.tv_search_no_results), stringResource(R.string.tv_action_search_again),
+                { contentFocus.requestFocus() }, remember { FocusRequester() }, Modifier.weight(1f))
             state.catalog.error != null && state.catalog.items.isEmpty() -> TvStateFeedback(state.catalog.error, stringResource(R.string.tv_action_reload), model::refresh, contentFocus, Modifier.weight(1f))
         }
     }

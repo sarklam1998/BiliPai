@@ -168,12 +168,12 @@ fun TvVideoGrid(
         val columns = ((availableWidth + TvUiTokens.cardGap.value) /
             (TvUiTokens.minimumCardWidth.value * LocalDensity.current.fontScale.coerceAtLeast(1f) * densityScale + TvUiTokens.cardGap.value)).toInt().coerceIn(1, 6)
         // 滚动近末行即自动追加下一页（分页不抢焦点；失败后由 ViewModel 阻断自动重试）
-        LaunchedEffect(gridState, canLoadMore) {
+        LaunchedEffect(gridState, canLoadMore, interactive, columns) {
             snapshotFlow {
                 val info = gridState.layoutInfo
                 (info.visibleItemsInfo.lastOrNull()?.index ?: -1) to info.totalItemsCount
             }.collect { (lastVisible, total) ->
-                if (interactive && canLoadMore && total > headerCount && lastVisible >= total - columns) latestLoadMore()
+                if (interactive && canLoadMore && total > 0 && lastVisible >= 0 && lastVisible >= total - columns) latestLoadMore()
             }
         }
         LazyVerticalGrid(columns = GridCells.Fixed(columns), state = gridState,

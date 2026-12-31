@@ -149,6 +149,9 @@ private fun rememberReturnFocus(source: MutableInteractionSource, interactive: B
     val target = LocalTvReturnTarget.current
     val focused by source.collectIsFocusedAsState()
     LaunchedEffect(focused, interactive, target) { if (focused && interactive) target?.requester = requester }
+    androidx.compose.runtime.DisposableEffect(target, requester) {
+        onDispose { if (target?.requester === requester) target.requester = null }
+    }
     return Modifier.focusRequester(requester)
 }
 

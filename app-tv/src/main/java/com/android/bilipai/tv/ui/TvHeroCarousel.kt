@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.BlendMode
@@ -73,14 +74,25 @@ internal fun TvHeroCarousel(
     onAmbientChange: (String?) -> Unit,
     modifier: Modifier = Modifier,
     autoAdvanceEnabled: Boolean = true,
+    entryFocus: FocusRequester? = null,
+    entryId: String? = null,
+    onFocused: (String) -> Unit = {},
+    onRefresh: (() -> Unit)? = null,
 ) {
     val reduceMotion = LocalTvReduceMotion.current
     val heroItems = items.take(TV_HERO_ITEM_COUNT)
     if (heroItems.isEmpty()) return
     val identities = heroItems.map { it.tvId() }
-    var index by rememberSaveable(identities) { mutableIntStateOf(0) }
+    var index by rememberSaveable(identities) {
+        mutableIntStateOf(identities.indexOf(entryId?.substringAfter("hero:")?.substringAfter(':')).coerceAtLeast(0))
+    }
     var heroFocused by remember { mutableStateOf(false) }
     val current = heroItems[index.coerceIn(0, heroItems.lastIndex)]
+    fun actionModifier(action: String): Modifier {
+        val restore = if (entryId?.startsWith("hero:details:") == true) "details" else "play"
+        return Modifier.then(if (action == restore && entryFocus != null) Modifier.focusRequester(entryFocus) else Modifier)
+            .onFocusChanged { if (it.isFocused) onFocused("hero:$action:${current.tvId()}") }
+    }
     val textShadow = Shadow(color = TvMediaColors.OverlaidTextBackdrop, blurRadius = 8f)
 
     val interactive = LocalTvInteractive.current
@@ -104,9 +116,9 @@ internal fun TvHeroCarousel(
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                // 封面完整展示后仅底部 1/5 渐隐：衔接氛围层不产生横向断层，同时不遮盖封面内容。
+                // 左侧保留标题对比度，右侧展示完整封面。
                 drawRect(
-                    brush = Brush.verticalGradient(0.78f to Color.Black, 1f to Color.Transparent),
+                    brush = Brush.horizontalGradient(0.32f to Color.Transparent, 0.64f to Color.Black),
                     blendMode = BlendMode.DstIn,
                 )
             })
@@ -159,11 +171,11 @@ internal fun TvHeroCarousel(
             ) {
                 TvAppButton(
                     onClick = { onPlay(current) },
-                    modifier = Modifier
+                    modifier = actionModifier("play")
                         .focusProperties { left = navigationFocus }
                         .testTag("tv-hero-play"),
                 ) { Text(stringResource(R.string.tv_action_play)) }
-                TvAppButton(onClick = { onOpen(current) }, modifier = Modifier.testTag("tv-hero-details")) { Text(stringResource(R.string.tv_action_view_details)) }
+                TvAppButton(onClick = { onOpen(current) }, modifier = actionModifier("details").testTag("tv-hero-details")) { Text(stringResource(R.string.tv_action_view_details)) }
                 if (heroItems.size > 1) {
                     TvAppButton(
                         onClick = { index = (index + heroItems.size - 1) % heroItems.size },
@@ -174,6 +186,7 @@ internal fun TvHeroCarousel(
                         modifier = Modifier.testTag("tv-hero-next"),
                     ) { Text(stringResource(R.string.tv_action_next_item)) }
                 }
+                if (onRefresh != null) TvAppButton(onClick = onRefresh) { Text(stringResource(R.string.tv_action_refresh)) }
             }
         }
         Row(
@@ -221,7 +234,7 @@ private fun HeroAsyncImage(url: String, context: android.content.Context, modifi
         error = androidx.compose.ui.graphics.painter.ColorPainter(TvMediaColors.Base),
         // 完整展示封面（Fit）：封面按比例完整呈现，留白处透出页面氛围模糊层（同一封面高斯模糊，视觉连贯）。
         contentScale = ContentScale.Fit,
-        alignment = Alignment.TopStart,
+        alignment = Alignment.CenterEnd,
         modifier = modifier,
     )
 }
