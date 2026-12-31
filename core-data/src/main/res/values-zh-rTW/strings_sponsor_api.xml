@@ -1,0 +1,11 @@
+<resources>
+    <string name="cd_sb_api_sb_srv_rejected">遭伺服器自動審核機制拒絕</string>
+    <string name="cd_sb_api_data_not_found">未找到資料</string>
+    <string name="cd_sb_api_dup_submit">重複提交</string>
+    <string name="cd_sb_api_submit_too_fast">提交太快，請稍後重試</string>
+    <string name="cd_sb_api_srv_unhandled">伺服器無法處理請求</string>
+    <string name="cd_sb_api_srv_http_err_fmt">伺服器錯誤（HTTP %1$d）</string>
+    <string name="cd_sb_api_srv_healthy">服務正常</string>
+    <string name="cd_sb_api_cannot_connect">無法連線</string>
+    <string name="cd_sb_api_sb_incomplete_bind">社群伺服器傳回的綁定資訊不完整</string>
+</resources>

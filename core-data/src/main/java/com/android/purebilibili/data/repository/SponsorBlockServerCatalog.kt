@@ -1,7 +1,7 @@
 package com.android.purebilibili.data.repository
 
-import com.android.purebilibili.R
-import com.android.purebilibili.core.util.localizedString
+import com.android.purebilibili.data.core.R
+import com.android.purebilibili.core.util.coreDataLocalizedString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -23,18 +23,18 @@ import java.io.IOException
 import java.net.URI
 import kotlin.math.roundToInt
 
-internal object SponsorBlockServerRole {
+object SponsorBlockServerRole {
     const val PRIMARY = "primary"
     const val MIRROR = "mirror"
 }
 
-internal object SponsorBlockServerMode {
+object SponsorBlockServerMode {
     const val READ_WRITE = "read-write"
     const val UPSTREAM_FIRST = "upstream-first"
     const val READ_ONLY = "read-only"
 }
 
-internal data class SponsorBlockServerNode(
+data class SponsorBlockServerNode(
     val baseUrl: String,
     val role: String = SponsorBlockServerRole.MIRROR,
     val region: String = "",
@@ -57,13 +57,13 @@ internal data class SponsorBlockServerNode(
         get() = mode == SponsorBlockServerMode.READ_ONLY
 }
 
-internal data class SponsorBlockServerCatalogSnapshot(
+data class SponsorBlockServerCatalogSnapshot(
     val nodes: List<SponsorBlockServerNode>,
     val updatedAt: String = "",
     val sourceUrl: String = "",
 )
 
-internal fun builtinSponsorBlockServerNodes(): List<SponsorBlockServerNode> = listOf(
+fun builtinSponsorBlockServerNodes(): List<SponsorBlockServerNode> = listOf(
     SponsorBlockServerNode(
         baseUrl = SponsorBlockRepository.DEFAULT_BASE_URL,
         role = SponsorBlockServerRole.PRIMARY,
@@ -82,7 +82,7 @@ internal fun builtinSponsorBlockServerNodes(): List<SponsorBlockServerNode> = li
     ),
 )
 
-internal fun normalizeSponsorBlockCatalogApiUrl(raw: String): String? {
+fun normalizeSponsorBlockCatalogApiUrl(raw: String): String? {
     val value = raw.trim().trimEnd('/')
     if (value.isBlank() || value.length > 2048) return null
     val uri = runCatching { URI(value) }.getOrNull() ?: return null
@@ -91,7 +91,7 @@ internal fun normalizeSponsorBlockCatalogApiUrl(raw: String): String? {
     return if (uri.path.isNullOrEmpty()) "$value/api" else value
 }
 
-internal fun parseSponsorBlockServerCatalog(
+fun parseSponsorBlockServerCatalog(
     rawJson: String,
     json: Json,
     sourceUrl: String = "",
@@ -152,7 +152,7 @@ internal fun parseSponsorBlockServerCatalog(
     )
 }
 
-internal fun pickFastestReachableSponsorServer(
+fun pickFastestReachableSponsorServer(
     nodes: List<SponsorBlockServerNode>,
     statuses: Map<String, SponsorBlockRepository.ServerStatus>,
 ): SponsorBlockServerNode? {
@@ -165,7 +165,7 @@ internal fun pickFastestReachableSponsorServer(
     return preferredPool.minByOrNull { (_, latency) -> latency }?.first
 }
 
-internal fun sortSponsorServerNodesByLatency(
+fun sortSponsorServerNodesByLatency(
     nodes: List<SponsorBlockServerNode>,
     statuses: Map<String, SponsorBlockRepository.ServerStatus>,
 ): List<SponsorBlockServerNode> {
@@ -189,7 +189,7 @@ internal fun sortSponsorServerNodesByLatency(
     ).map { it.value }
 }
 
-internal class SponsorBlockServerCatalogClient(
+class SponsorBlockServerCatalogClient(
     private val json: Json,
     private val nowMs: () -> Long,
     private val catalogUrls: List<String> = DEFAULT_CATALOG_URLS,
@@ -292,7 +292,7 @@ internal class SponsorBlockServerCatalogClient(
                     ProbeOutcome(
                         status = SponsorBlockRepository.ServerStatus(
                             reachable = true,
-                            message = localizedString(R.string.w17_srv_healthy, "服务正常"),
+                            message = coreDataLocalizedString(R.string.cd_sb_api_srv_healthy, "服务正常"),
                             latencyMs = elapsed,
                         ),
                         statusCode = response.code,
@@ -321,13 +321,13 @@ internal class SponsorBlockServerCatalogClient(
             ProbeOutcome(
                 status = SponsorBlockRepository.ServerStatus(
                     reachable = false,
-                    message = localizedString(R.string.w17_cannot_connect, "无法连接"),
+                    message = coreDataLocalizedString(R.string.cd_sb_api_cannot_connect, "无法连接"),
                 ),
             )
         }
     }
 
-    internal companion object {
+    companion object {
         const val COMMUNITY_CATALOG_URL = "https://nkbe.top/bilisponsorblock/servers.v4.json"
         const val UPSTREAM_CATALOG_URL = "https://raw.githubusercontent.com/BilibiliSponsorBlock/server_list/main/data/servers.json"
         val DEFAULT_CATALOG_URLS = listOf(COMMUNITY_CATALOG_URL, UPSTREAM_CATALOG_URL)

@@ -2,7 +2,6 @@
 package com.android.purebilibili.data.repository
 
 import com.android.purebilibili.core.network.NetworkModule
-import com.android.purebilibili.BuildConfig
 import com.android.purebilibili.data.model.response.SponsorCategory
 import com.android.purebilibili.data.model.response.SponsorSegment
 import kotlinx.coroutines.Dispatchers
@@ -35,11 +34,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import java.util.concurrent.TimeUnit
-import com.android.purebilibili.R
-import com.android.purebilibili.core.util.localizedString
+import com.android.purebilibili.data.core.R
+import com.android.purebilibili.core.util.coreDataLocalizedString
 
 /** The request belongs to its caller, including cancellation while the response is queued. */
-internal suspend fun Call.awaitSponsorResponse(): Response = suspendCancellableCoroutine { continuation ->
+suspend fun Call.awaitSponsorResponse(): Response = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(object : Callback {
         override fun onFailure(call: Call, error: IOException) {
@@ -51,25 +50,31 @@ internal suspend fun Call.awaitSponsorResponse(): Response = suspendCancellableC
     })
 }
 
-internal fun buildSponsorBlockHttpClient(baseClient: OkHttpClient): OkHttpClient {
+private val sponsorClientVersion by lazy {
+    NetworkModule.appContext?.let { context ->
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    } ?: "unknown"
+}
+
+fun buildSponsorBlockHttpClient(baseClient: OkHttpClient): OkHttpClient {
     return baseClient.newBuilder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
         // Run after the shared interceptors so the Bilibili Origin is replaced.
         .addInterceptor { chain ->
-            chain.proceed(buildSponsorBlockClientRequest(chain.request(), BuildConfig.VERSION_NAME))
+            chain.proceed(buildSponsorBlockClientRequest(chain.request(), sponsorClientVersion))
         }
         .build()
 }
 
-internal fun buildSponsorBlockClientRequest(request: Request, versionName: String): Request =
+fun buildSponsorBlockClientRequest(request: Request, versionName: String): Request =
     request.newBuilder()
         .header("Origin", "https://github.com/jay3-yy/BiliPai")
         .header("x-ext-version", versionName)
         .header("User-Agent", "BiliPai/$versionName")
         .build()
 
-internal fun buildSponsorBlockSegmentsUrl(
+fun buildSponsorBlockSegmentsUrl(
     baseUrl: String,
     bvid: String,
     cid: Long = 0L,
@@ -85,7 +90,7 @@ internal fun buildSponsorBlockSegmentsUrl(
         .toString()
 }
 
-internal fun decodeSponsorBlockHashedLink(json: Json, body: String, bvid: String, cid: Long): String? =
+fun decodeSponsorBlockHashedLink(json: Json, body: String, bvid: String, cid: Long): String? =
     json.decodeFromString<List<JsonObject>>(body).firstOrNull { link ->
         link["bvID"]?.jsonPrimitive?.contentOrNull == bvid &&
             link["cid"]?.jsonPrimitive?.longOrNull == cid
@@ -93,9 +98,9 @@ internal fun decodeSponsorBlockHashedLink(json: Json, body: String, bvid: String
 
 private fun readSponsorBlockLinkField(link: JsonObject, key: String): String =
     link[key]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
-        ?: throw SerializationException(localizedString(R.string.w17_sb_incomplete_bind, "社区服务器返回的绑定信息不完整"))
+        ?: throw SerializationException(coreDataLocalizedString(R.string.cd_sb_api_sb_incomplete_bind, "社区服务器返回的绑定信息不完整"))
 
-internal fun buildSponsorBlockVoteBody(
+fun buildSponsorBlockVoteBody(
     userId: String,
     segmentId: String,
     voteType: Int? = null,
@@ -117,11 +122,11 @@ internal fun buildSponsorBlockVoteBody(
  */
 object SponsorBlockRepository {
     const val DEFAULT_BASE_URL = "https://bsb.prts.cc/api"
-    internal const val BACKUP_BASE_URL = "https://bsb.mugendaimewtype.com/api"
+    const val BACKUP_BASE_URL = "https://bsb.mugendaimewtype.com/api"
     private const val TAG = "SponsorBlock"
     private val _linkedVideos = MutableSharedFlow<Pair<String, Long>>(extraBufferCapacity = 1)
-    internal val linkedVideos = _linkedVideos.asSharedFlow()
-    private val client = buildSponsorBlockHttpClient(NetworkModule.okHttpClient)
+    val linkedVideos = _linkedVideos.asSharedFlow()
+    private val client = buildSponsorBlockHttpClient(NetworkModule.externalMediaOkHttpClient)
     private val cooldown = SponsorBlockServerCooldown(android.os.SystemClock::elapsedRealtime)
     private val router = SponsorBlockServerRouter(android.os.SystemClock::elapsedRealtime)
     @Volatile
@@ -130,12 +135,12 @@ object SponsorBlockRepository {
     private suspend fun execute(request: Request): Response =
         cooldown.execute(request) { client.newCall(request).awaitSponsorResponse() }
 
-    private val json = Json { 
-        ignoreUnknownKeys = true 
+    private val json = Json {
+        ignoreUnknownKeys = true
         isLenient = true
     }
 
-    internal val cidReplacement by lazy {
+    val cidReplacement by lazy {
         val migrationClient = client.newBuilder()
             .followRedirects(false)
             .retryOnConnectionFailure(false)
@@ -170,18 +175,18 @@ object SponsorBlockRepository {
 
     fun clearCache() = segments.clearCache()
 
-    internal val feedBadgeRevision get() = segments.feedRevision
+    val feedBadgeRevision get() = segments.feedRevision
 
-    internal fun peekFeedBadge(bvid: String, baseUrl: String): Boolean? =
+    fun peekFeedBadge(bvid: String, baseUrl: String): Boolean? =
         segments.peekFeedBadge(bvid, baseUrl)
 
-    internal fun feedBadgeRefreshDelayMs(bvid: String, baseUrl: String): Long? =
+    fun feedBadgeRefreshDelayMs(bvid: String, baseUrl: String): Long? =
         segments.feedBadgeRefreshDelayMs(bvid, baseUrl)
 
-    internal suspend fun hasFeedBadge(bvid: String, baseUrl: String): Boolean =
+    suspend fun hasFeedBadge(bvid: String, baseUrl: String): Boolean =
         segments.hasFeedBadge(bvid, baseUrl)
 
-    internal fun syncFallbackServers(servers: List<String>) {
+    fun syncFallbackServers(servers: List<String>) {
         val normalized = servers
             .map { it.trimEnd('/') }
             .filter { it.isNotBlank() }
@@ -192,10 +197,10 @@ object SponsorBlockRepository {
         }
     }
 
-    internal fun serverRouterStatus(urls: List<String>): Map<String, SponsorBlockNodeRouterStatus> =
+    fun serverRouterStatus(urls: List<String>): Map<String, SponsorBlockNodeRouterStatus> =
         router.statusSnapshot(urls)
 
-    internal fun resetServerRouter(baseUrl: String? = null) {
+    fun resetServerRouter(baseUrl: String? = null) {
         router.reset(baseUrl)
     }
 
@@ -235,15 +240,15 @@ object SponsorBlockRepository {
     ) : IllegalStateException(
         when (statusCode) {
             400 -> "参数错误"
-            403 -> localizedString(R.string.w17_sb_srv_rejected, "被服务器自动审核机制拒绝")
-            404 -> localizedString(R.string.w17_data_not_found, "未找到数据")
-            409 -> localizedString(R.string.w17_dup_submit, "重复提交")
-            429 -> localizedString(R.string.w17_submit_too_fast, "提交太快，请稍后重试")
-            500 -> localizedString(R.string.w17_srv_unhandled, "服务器无法处理请求")
-            else -> detail?.takeIf { it.isNotBlank() } ?: localizedString(R.string.w17_srv_http_err_fmt, "服务器错误（HTTP $statusCode）", statusCode)
+            403 -> coreDataLocalizedString(R.string.cd_sb_api_sb_srv_rejected, "被服务器自动审核机制拒绝")
+            404 -> coreDataLocalizedString(R.string.cd_sb_api_data_not_found, "未找到数据")
+            409 -> coreDataLocalizedString(R.string.cd_sb_api_dup_submit, "重复提交")
+            429 -> coreDataLocalizedString(R.string.cd_sb_api_submit_too_fast, "提交太快，请稍后重试")
+            500 -> coreDataLocalizedString(R.string.cd_sb_api_srv_unhandled, "服务器无法处理请求")
+            else -> detail?.takeIf { it.isNotBlank() } ?: coreDataLocalizedString(R.string.cd_sb_api_srv_http_err_fmt, "服务器错误（HTTP $statusCode）", statusCode)
         }
     )
-    
+
     /** Compatibility API for callers that do not distinguish failure from absent data. */
     suspend fun getSegments(
         bvid: String,
@@ -269,7 +274,7 @@ object SponsorBlockRepository {
         segments.load(bvid, cid, categories, baseUrl)
     }
 
-    internal suspend fun loadPlaybackSegments(
+    suspend fun loadPlaybackSegments(
         bvid: String,
         cid: Long,
         categories: List<String>,
@@ -280,10 +285,10 @@ object SponsorBlockRepository {
         segments.loadPlayback(bvid, cid, categories, baseUrl, includeOtherParts, refreshAfterMigration)
     }
 
-    internal fun cachedCommunityServerCatalog(): SponsorBlockServerCatalogSnapshot? =
+    fun cachedCommunityServerCatalog(): SponsorBlockServerCatalogSnapshot? =
         serverCatalog.cachedSnapshot()
 
-    internal suspend fun fetchCommunityServerCatalog(
+    suspend fun fetchCommunityServerCatalog(
         forceRefresh: Boolean = false,
     ): Result<SponsorBlockServerCatalogSnapshot> = withContext(Dispatchers.IO) {
         serverCatalog.fetchCatalog(forceRefresh = forceRefresh)
@@ -295,7 +300,7 @@ object SponsorBlockRepository {
         }
     }
 
-    internal suspend fun benchmarkServers(
+    suspend fun benchmarkServers(
         baseUrls: List<String>,
         onResult: suspend (String, ServerStatus) -> Unit = { _, _ -> },
     ): Map<String, ServerStatus> = withContext(Dispatchers.IO) {
@@ -305,7 +310,7 @@ object SponsorBlockRepository {
         }
     }
 
-    internal suspend fun getWrapped(
+    suspend fun getWrapped(
         baseUrl: String,
         userId: String,
         year: Int,
@@ -561,7 +566,7 @@ object SponsorBlockRepository {
             Result.failure(error)
         }
     }
-    
+
     /**
      * 检查当前播放位置是否在某个空降片段内
      * @param segments 片段列表
@@ -577,7 +582,7 @@ object SponsorBlockRepository {
             currentSeconds >= segment.startTime && currentSeconds < segment.endTime - 0.5f
         }
     }
-    
+
     /**
      * 获取下一个即将到来的空降片段
      * @param segments 片段列表
@@ -592,7 +597,7 @@ object SponsorBlockRepository {
     ): SponsorSegment? {
         val currentSeconds = currentPositionMs / 1000f
         val lookAheadSeconds = lookAheadMs / 1000f
-        
+
         return segments.find { segment ->
             val timeToStart = segment.startTime - currentSeconds
             timeToStart > 0 && timeToStart <= lookAheadSeconds

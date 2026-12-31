@@ -2,13 +2,13 @@ package com.android.purebilibili.data.repository
 
 import kotlin.math.min
 
-internal enum class SponsorBlockNodeHealthState {
+enum class SponsorBlockNodeHealthState {
     AVAILABLE,
     OPEN,
     RECOVERING,
 }
 
-internal data class SponsorBlockNodeRouterStatus(
+data class SponsorBlockNodeRouterStatus(
     val baseUrl: String,
     val active: Boolean,
     val healthState: SponsorBlockNodeHealthState,
@@ -20,7 +20,7 @@ internal data class SponsorBlockNodeRouterStatus(
  * Multi-node failover and circuit-breaking router modeled after BilibiliSponsorBlock's serverRouter.
  * Tracks per-node exponential backoff on transport/5xx failures and filters read-only mirrors on writes.
  */
-internal class SponsorBlockServerRouter(
+class SponsorBlockServerRouter(
     private val nowMs: () -> Long,
     private val backoffScheduleMs: List<Long> = DEFAULT_BACKOFF_SCHEDULE_MS,
 ) {
@@ -195,7 +195,7 @@ internal class SponsorBlockServerRouter(
         return listOf(currentActive) + unique.filterNot { it == currentActive }
     }
 
-    internal companion object {
+    companion object {
         val DEFAULT_BACKOFF_SCHEDULE_MS = listOf(
             5 * 60 * 1_000L,
             15 * 60 * 1_000L,

@@ -23,17 +23,17 @@ import okhttp3.Response
 import okio.ByteString.Companion.encodeUtf8
 import java.io.IOException
 
-internal fun sponsorBlockVideoHashPrefix(bvid: String): String =
+fun sponsorBlockVideoHashPrefix(bvid: String): String =
     bvid.encodeUtf8().sha256().hex().take(4)
 
-internal data class SponsorBlockOtherPart(val cid: Long, val videoDuration: Float)
+data class SponsorBlockOtherPart(val cid: Long, val videoDuration: Float)
 
-internal data class SponsorBlockPlaybackSegments(
+data class SponsorBlockPlaybackSegments(
     val current: List<SponsorSegment> = emptyList(),
     val otherParts: List<SponsorBlockOtherPart> = emptyList(),
 )
 
-internal class SponsorBlockSegmentLoader(
+class SponsorBlockSegmentLoader(
     private val primaryServer: String,
     private val backupServer: String,
     private val json: Json,
@@ -182,7 +182,7 @@ internal class SponsorBlockSegmentLoader(
         )
     }
 
-    internal suspend fun supportsHashQueries(server: String): Boolean {
+    suspend fun supportsHashQueries(server: String): Boolean {
         if (server == primaryServer || server == backupServer) return true
         return hashSupport.getOrLoad(server) {
             // The current hash endpoint returns a JSON array even when the bucket is empty.

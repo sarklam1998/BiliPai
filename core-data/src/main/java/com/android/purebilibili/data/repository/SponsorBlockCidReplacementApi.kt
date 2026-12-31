@@ -16,10 +16,10 @@ import okio.ByteString.Companion.encodeUtf8
 import java.io.IOException
 
 @Serializable
-internal data class SponsorBlockCidReplacement(val videoID: String, val oldCid: String, val newCid: String)
+data class SponsorBlockCidReplacement(val videoID: String, val oldCid: String, val newCid: String)
 
 @Serializable
-internal data class SponsorBlockCidReplacementResult(
+data class SponsorBlockCidReplacementResult(
     val videoID: String,
     val oldCid: String,
     val newCid: String,
@@ -27,13 +27,13 @@ internal data class SponsorBlockCidReplacementResult(
     val retryAfter: Long = 0L,
 )
 
-internal data class SponsorBlockCidReplacementResponse(
+data class SponsorBlockCidReplacementResponse(
     val httpCode: Int,
     val retryAfterHeader: String?,
     val result: SponsorBlockCidReplacementResult?,
 )
 
-internal class SponsorBlockCidReplacementApi(
+class SponsorBlockCidReplacementApi(
     private val json: Json,
     nowMs: () -> Long,
     private val execute: suspend (Request, Long) -> Response,
@@ -130,7 +130,7 @@ internal class SponsorBlockCidReplacementApi(
     }
 }
 
-internal suspend fun sponsorBlockPublicUserId(privateId: String): String = withContext(Dispatchers.Default) {
+suspend fun sponsorBlockPublicUserId(privateId: String): String = withContext(Dispatchers.Default) {
     var hash = privateId
     repeat(5_000) { hash = hash.encodeUtf8().sha256().hex() }
     hash

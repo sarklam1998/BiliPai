@@ -9,7 +9,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.concurrent.TimeUnit
 
-internal class SponsorBlockServerCooldown(
+class SponsorBlockServerCooldown(
     private val nowMs: () -> Long,
     private val now: () -> Instant = Instant::now,
 ) {
@@ -49,7 +49,7 @@ internal class SponsorBlockServerCooldown(
     }
 }
 
-internal fun sponsorBlockRetryAfterMillis(header: String?, now: () -> Instant): Long? {
+fun sponsorBlockRetryAfterMillis(header: String?, now: () -> Instant): Long? {
     val value = header?.trim() ?: return null
     value.toLongOrNull()?.takeIf { it >= 0L }?.let { return TimeUnit.SECONDS.toMillis(it) }
     return try {

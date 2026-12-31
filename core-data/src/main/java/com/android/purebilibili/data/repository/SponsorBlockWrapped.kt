@@ -13,29 +13,29 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.math.roundToLong
 
-internal data class SponsorBlockWrappedCategory(
+data class SponsorBlockWrappedCategory(
     val category: String,
     val segments: Long,
 )
 
-internal data class SponsorBlockWrappedBusiestDay(
+data class SponsorBlockWrappedBusiestDay(
     val date: String,
     val submissions: Long,
 )
 
-internal data class SponsorBlockWrappedVideo(
+data class SponsorBlockWrappedVideo(
     val videoId: String,
     val title: String?,
     val skips: Long,
 )
 
-internal data class SponsorBlockWrappedFastest(
+data class SponsorBlockWrappedFastest(
     val videoId: String,
     val title: String?,
     val afterPublishMs: Long,
 )
 
-internal data class SponsorBlockWrapped(
+data class SponsorBlockWrapped(
     val year: Int,
     val userName: String?,
     val submissions: Long,
@@ -50,7 +50,7 @@ internal data class SponsorBlockWrapped(
     val fastest: SponsorBlockWrappedFastest?,
 )
 
-internal const val SPONSOR_BLOCK_WRAPPED_FIRST_YEAR = 2020
+const val SPONSOR_BLOCK_WRAPPED_FIRST_YEAR = 2020
 private val TAIPEI_OFFSET: ZoneOffset = ZoneOffset.ofHours(8)
 private val ISO_DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 
@@ -75,7 +75,7 @@ private val LUNAR_NEW_YEAR_DATES: Map<Int, String> = mapOf(
 private fun taipeiLocalDate(nowMs: Long): LocalDate =
     Instant.ofEpochMilli(nowMs).atOffset(TAIPEI_OFFSET).toLocalDate()
 
-internal fun sponsorBlockWrappedWindowYear(nowMs: Long = System.currentTimeMillis()): Int? {
+fun sponsorBlockWrappedWindowYear(nowMs: Long = System.currentTimeMillis()): Int? {
     val today = taipeiLocalDate(nowMs)
     if (today.monthValue == 12 && today.dayOfMonth == 31) return today.year
     val lunarNewYear = LUNAR_NEW_YEAR_DATES[today.year]?.let(LocalDate::parse)
@@ -83,18 +83,18 @@ internal fun sponsorBlockWrappedWindowYear(nowMs: Long = System.currentTimeMilli
     return if (today.isBefore(windowEnd)) today.year - 1 else null
 }
 
-internal fun defaultSponsorBlockWrappedYear(nowMs: Long = System.currentTimeMillis()): Int {
+fun defaultSponsorBlockWrappedYear(nowMs: Long = System.currentTimeMillis()): Int {
     val today = taipeiLocalDate(nowMs)
     val candidate = sponsorBlockWrappedWindowYear(nowMs) ?: (today.year - 1)
     return candidate.coerceIn(SPONSOR_BLOCK_WRAPPED_FIRST_YEAR, today.year)
 }
 
-internal fun availableSponsorBlockWrappedYears(nowMs: Long = System.currentTimeMillis()): List<Int> {
+fun availableSponsorBlockWrappedYears(nowMs: Long = System.currentTimeMillis()): List<Int> {
     val currentYear = taipeiLocalDate(nowMs).year.coerceAtLeast(SPONSOR_BLOCK_WRAPPED_FIRST_YEAR)
     return (currentYear downTo SPONSOR_BLOCK_WRAPPED_FIRST_YEAR).toList()
 }
 
-internal fun parseSponsorBlockWrapped(rawJson: String, json: Json): SponsorBlockWrapped? {
+fun parseSponsorBlockWrapped(rawJson: String, json: Json): SponsorBlockWrapped? {
     if (rawJson.isBlank()) return null
     val root = runCatching { json.parseToJsonElement(rawJson) }.getOrNull() as? JsonObject ?: return null
     if (root["apiVersion"]?.jsonPrimitive?.intOrNull != 1) return null

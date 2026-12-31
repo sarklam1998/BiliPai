@@ -1,0 +1,11 @@
+<resources>
+    <string name="cd_sb_api_sb_srv_rejected">被服务器自动审核机制拒绝</string>
+    <string name="cd_sb_api_data_not_found">未找到数据</string>
+    <string name="cd_sb_api_dup_submit">重复提交</string>
+    <string name="cd_sb_api_submit_too_fast">提交太快，请稍后重试</string>
+    <string name="cd_sb_api_srv_unhandled">服务器无法处理请求</string>
+    <string name="cd_sb_api_srv_http_err_fmt">服务器错误（HTTP %1$d）</string>
+    <string name="cd_sb_api_srv_healthy">服务正常</string>
+    <string name="cd_sb_api_cannot_connect">无法连接</string>
+    <string name="cd_sb_api_sb_incomplete_bind">社区服务器返回的绑定信息不完整</string>
+</resources>

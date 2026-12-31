@@ -1,5 +1,9 @@
 package com.android.purebilibili.feature.plugin
 
+import com.android.purebilibili.data.model.response.resolveSponsorProgressMarkers
+
+import com.android.purebilibili.data.model.response.normalizeSponsorSegments
+
 import com.android.purebilibili.data.model.response.Page
 import com.android.purebilibili.data.model.response.SponsorActionType
 import com.android.purebilibili.data.model.response.SponsorBlockMarkerMode

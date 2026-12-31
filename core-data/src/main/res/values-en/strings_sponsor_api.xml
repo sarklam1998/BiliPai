@@ -1,0 +1,11 @@
+<resources>
+    <string name="cd_sb_api_sb_srv_rejected">Rejected by automated server moderation</string>
+    <string name="cd_sb_api_data_not_found">No data found</string>
+    <string name="cd_sb_api_dup_submit">Duplicate submission</string>
+    <string name="cd_sb_api_submit_too_fast">Submitting too fast; wait a moment</string>
+    <string name="cd_sb_api_srv_unhandled">Server could not process request</string>
+    <string name="cd_sb_api_srv_http_err_fmt">Server error (HTTP %1$d)</string>
+    <string name="cd_sb_api_srv_healthy">Healthy</string>
+    <string name="cd_sb_api_cannot_connect">Unreachable</string>
+    <string name="cd_sb_api_sb_incomplete_bind">Incomplete community server binding info</string>
+</resources>
