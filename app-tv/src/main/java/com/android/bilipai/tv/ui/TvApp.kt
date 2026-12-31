@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.MaterialTheme
@@ -198,7 +199,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                         TvSettingsContent(pageState, contentFocus, viewModel::updateQuality,
                             viewModel::toggleAutoContinue, viewModel::toggleDanmaku, viewModel::togglePrivacy, viewModel::clearSearchHistory,
                             viewModel::toggleReduceMotion, viewModel::toggleSimpleEffects, viewModel::checkUpdate,
-                            onPlayback = viewModel::updatePlayback,
+                            onPlayback = viewModel::updatePlayback, onRegions = viewModel::updateRegions,
                             onDensity = viewModel::updateGridDensity, onDynamicColor = viewModel::toggleDynamicColor,
                             onLanguage = { tag ->
                                 viewModel.updateAppLanguage(tag)
@@ -283,14 +284,6 @@ private fun TvHomeContent(
     }
 }
 
-/** 分区目录：与手机端 HomeCategory 对齐，直播、追番除外。 */
-private data class TvRegionCategory(val tid: Int, @androidx.annotation.StringRes val labelRes: Int)
-private val regionCategories = listOf(
-    TvRegionCategory(4, R.string.tv_region_games),
-    TvRegionCategory(36, R.string.tv_region_knowledge),
-    TvRegionCategory(188, R.string.tv_region_tech),
-)
-
 @Composable
 private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, navigationFocus: FocusRequester, model: TvAppViewModel) {
     val interactive = LocalTvInteractive.current
@@ -370,7 +363,7 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                 TvScreen.Popular -> stringResource(R.string.tv_screen_popular)
                 TvScreen.Region -> stringResource(
                     R.string.tv_screen_region_format,
-                    stringResource(regionCategories.firstOrNull { it.tid == state.catalog.regionTid }?.labelRes ?: R.string.tv_region_games),
+                    stringResource(regionLabels[state.catalog.regionTid] ?: R.string.tv_region_games),
                 )
                 TvScreen.Following -> stringResource(R.string.tv_screen_following)
                 TvScreen.Followings -> stringResource(R.string.tv_screen_followings)
@@ -416,9 +409,9 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
             }
         }
         if (state.route.screen == TvScreen.Region) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                regionCategories.forEach { category ->
-                    TvFilterChip(state.catalog.regionTid == category.tid, { model.updateRegionTid(category.tid) }) { Text(stringResource(category.labelRes)) }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                state.regions.forEach { tid ->
+                    TvFilterChip(state.catalog.regionTid == tid, { model.updateRegionTid(tid) }) { Text(stringResource(regionLabels.getValue(tid))) }
                 }
             }
         }

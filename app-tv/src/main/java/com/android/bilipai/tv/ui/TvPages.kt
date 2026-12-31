@@ -503,7 +503,8 @@ private fun TvSettingsPanel(title: String, content: @Composable androidx.compose
 @Composable
 internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQuality: (Int) -> Unit,
     onAutoContinue: () -> Unit, onDanmaku: () -> Unit, onPrivacy: () -> Unit, onClearSearchHistory: () -> Unit, onReduceMotion: () -> Unit = {}, onSimpleEffects: () -> Unit = {}, onCheckUpdate: () -> Unit = {}, onDensity: (Float) -> Unit = {}, onDynamicColor: () -> Unit = {}, onLanguage: (String) -> Unit = {},
-    onPlayback: (TvPlaybackOptions) -> Unit) {
+    onPlayback: (TvPlaybackOptions) -> Unit, onRegions: (List<Int>) -> Unit) {
+    var manageRegions by remember { mutableStateOf(false) }
     var playbackDialog by remember { mutableStateOf<Int?>(null) }
     var chooseQuality by remember { mutableStateOf(false) }
     var densityDialog by remember { mutableStateOf(false) }
@@ -555,6 +556,8 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
                 color = MaterialTheme.colorScheme.secondary)
         }
         TvSettingsPanel(stringResource(R.string.tv_settings_panel_visual)) {
+            TvAppButton({ manageRegions = true }, rowModifier) { Text(stringResource(R.string.tv_region_manage)) }
+            if (manageRegions) TvRegionManager(state.regions, onRegions) { manageRegions = false }
             TvNavigationItem(state.reduceMotion, onReduceMotion, rowModifier) { Text(stringResource(R.string.tv_settings_reduce_motion_format, stringResource(if (state.reduceMotion) R.string.tv_state_on else R.string.tv_state_off))) }
             // 全局模糊总开关：关闭后氛围背景与所有玻璃面板回退官方 MD3 纯色表面。
             TvNavigationItem(state.simpleEffects, onSimpleEffects, rowModifier) { Text(stringResource(R.string.tv_settings_blur_format, stringResource(if (state.simpleEffects) R.string.tv_state_off else R.string.tv_state_on))) }

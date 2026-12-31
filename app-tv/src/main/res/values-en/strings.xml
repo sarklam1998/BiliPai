@@ -322,4 +322,22 @@
     <string name="tv_seek_preview">Seek thumbnails</string>
     <string name="tv_clock">Show clock during playback</string>
     <string name="tv_show_controls">Show controls on playback start</string>
+    <string name="tv_region_animation">Animation</string>
+    <string name="tv_region_music">Music</string>
+    <string name="tv_region_fun">Entertainment</string>
+    <string name="tv_region_remix">Remixes</string>
+    <string name="tv_region_dance">Dance</string>
+    <string name="tv_region_style">Fashion</string>
+    <string name="tv_region_life">Lifestyle</string>
+    <string name="tv_region_film">Film and TV</string>
+    <string name="tv_region_news">News</string>
+    <string name="tv_region_food">Food</string>
+    <string name="tv_region_animals">Animals</string>
+    <string name="tv_region_cars">Cars</string>
+    <string name="tv_region_sport">Sports</string>
+    <string name="tv_region_manage">Manage categories</string>
+    <string name="tv_region_first">Move to top</string>
+    <string name="tv_region_reset">Reset categories</string>
+    <string name="tv_region_hide">Hide</string>
+    <string name="tv_region_show">Show</string>
 </resources>

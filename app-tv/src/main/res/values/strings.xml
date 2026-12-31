@@ -322,4 +322,22 @@
     <string name="tv_seek_preview">快进画面预览</string>
     <string name="tv_clock">播放时显示时钟</string>
     <string name="tv_show_controls">开始播放时显示控制栏</string>
+    <string name="tv_region_animation">动画</string>
+    <string name="tv_region_music">音乐</string>
+    <string name="tv_region_fun">娱乐</string>
+    <string name="tv_region_remix">鬼畜</string>
+    <string name="tv_region_dance">舞蹈</string>
+    <string name="tv_region_style">时尚</string>
+    <string name="tv_region_life">生活</string>
+    <string name="tv_region_film">影视</string>
+    <string name="tv_region_news">资讯</string>
+    <string name="tv_region_food">美食</string>
+    <string name="tv_region_animals">动物圈</string>
+    <string name="tv_region_cars">汽车</string>
+    <string name="tv_region_sport">运动</string>
+    <string name="tv_region_manage">分区显示与排序</string>
+    <string name="tv_region_first">置顶</string>
+    <string name="tv_region_reset">恢复默认分区</string>
+    <string name="tv_region_hide">隐藏</string>
+    <string name="tv_region_show">显示</string>
 </resources>

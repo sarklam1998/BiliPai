@@ -1,11 +1,17 @@
 package com.android.bilipai.tv
 
 import com.android.bilipai.tv.ui.HomeEntry
+import com.android.bilipai.tv.ui.normalizedRegions
 import com.android.bilipai.tv.ui.homeEntry
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class TvCatalogTest {
+    @Test fun `region preferences preserve order and always leave a usable catalog`() {
+        assertEquals(listOf(211, 4), normalizedRegions(listOf(211, 0, 4, 211)))
+        assertEquals(16, normalizedRegions(emptyList()).size)
+    }
+
     @Test fun `popular and regions reach the catalog loader`() {
         assertTrue(TvScreen.Popular.isCatalog)
         assertTrue(TvScreen.Region.isCatalog)

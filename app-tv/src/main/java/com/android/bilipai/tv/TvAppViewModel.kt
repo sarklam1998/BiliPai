@@ -131,6 +131,7 @@ data class TvUiState(
     val account: NavData? = null, val accountError: String? = null, val qr: TvQrState = TvQrState(),
     val query: String = "", val searchHistory: List<String> = emptyList(), val trending: List<String> = emptyList(),
     val suggest: List<String> = emptyList(),
+    val regions: List<Int> = com.android.bilipai.tv.ui.regionLabels.keys.toList(),
     val playback: TvPlaybackOptions = TvPlaybackOptions(),
     val quality: Int = 64, val autoContinue: Boolean = false, val privacyMode: Boolean = false,
     val danmakuEnabled: Boolean = true,
@@ -162,6 +163,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     private val commentsStates = mutableMapOf<String, TvCommentsState>()
     private val mutableState = MutableStateFlow(TvUiState(route = stack.last(), rootScreen = stack.first().screen,
         query = savedState["query"] ?: "", searchHistory = preferences.searchHistory,
+        regions = preferences.regions, catalog = TvCatalogState(regionTid = preferences.regions.first()),
         playback = preferences.playback, quality = preferences.quality, autoContinue = preferences.autoContinue, privacyMode = preferences.privacyMode,
         danmakuEnabled = preferences.danmakuEnabled, reduceMotion = preferences.reduceMotion, simpleEffects = preferences.simpleEffects,
         dynamicColor = preferences.dynamicColor,
@@ -211,7 +213,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         if (mutableState.value.route.screen == TvScreen.Comments) commentsStates[mutableState.value.route.key] = mutableState.value.comments
         if (root) { stack.clear(); stack.add(route) } else stack.add(route)
         savedState["routes"] = Json.encodeToString(stack.toList())
-        mutableState.update { it.copy(route = route, rootScreen = stack.first().screen, catalog = catalogs[route.key] ?: TvCatalogState(),
+        mutableState.update { it.copy(route = route, rootScreen = stack.first().screen, catalog = catalogs[route.key] ?: TvCatalogState(regionTid = it.regions.first()),
             detail = details[route.key], detailLoading = false, detailError = null, detailResumePositionMs = 0, notice = null, favoriteFolders = null, favoriteLoading = false, favoriteError = null, moveTargets = null, moveAids = emptySet(), related = emptyList(), relatedLoading = false, creator = null, liked = null, following = null, resumeAction = null,
             comments = commentsStates[route.key] ?: TvCommentsState()) }
         loadRoute()
@@ -234,7 +236,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         stack.removeAt(stack.lastIndex)
         val route = stack.last()
         savedState["routes"] = Json.encodeToString(stack.toList())
-        mutableState.update { it.copy(route = route, rootScreen = stack.first().screen, catalog = catalogs[route.key] ?: TvCatalogState(),
+        mutableState.update { it.copy(route = route, rootScreen = stack.first().screen, catalog = catalogs[route.key] ?: TvCatalogState(regionTid = it.regions.first()),
             detail = details[route.key], detailLoading = false, detailError = null, detailResumePositionMs = 0, notice = null, favoriteFolders = null, favoriteLoading = false, favoriteError = null, moveTargets = null, moveAids = emptySet(), related = emptyList(), relatedLoading = false, creator = null, liked = null, following = null, resumeAction = null,
             comments = commentsStates[route.key] ?: TvCommentsState()) }
         loadRoute()
@@ -988,6 +990,13 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         if (mutableState.value.update.loading) return
         mutableState.update { it.copy(update = it.update.copy(loading = true, message = null)) }
         viewModelScope.launch { val result = TvUpdateRepository.check(getApplication()); mutableState.update { it.copy(update = result) } }
+    }
+
+    fun updateRegions(ids: List<Int>) {
+        val regions = com.android.bilipai.tv.ui.normalizedRegions(ids)
+        preferences.regions = regions
+        catalogs.remove(TvRoute(TvScreen.Region).key)
+        mutableState.update { it.copy(regions = regions) }
     }
 
     fun updatePlayback(options: TvPlaybackOptions) {

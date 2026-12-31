@@ -17,6 +17,10 @@ class TvPreferences(context: Context) {
             Json.decodeFromString<TvPlaybackOptions>(prefs.getString("playback", null) ?: "{}")
         }.getOrDefault(TvPlaybackOptions())
         set(value) { prefs.edit().putString("playback", Json.encodeToString(value)).apply() }
+    var regions: List<Int>
+        get() = com.android.bilipai.tv.ui.normalizedRegions(
+            prefs.getString("regions", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() })
+        set(value) { prefs.edit().putString("regions", value.joinToString(",")).apply() }
     var quality: Int
         get() = prefs.getInt("quality", 64)
         set(value) { prefs.edit().putInt("quality", value).apply() }
