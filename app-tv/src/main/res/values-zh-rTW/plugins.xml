@@ -18,4 +18,5 @@
     <string name="tv_lan_unavailable">無法啟動管理頁，請連線至區域網路並允許本機網路存取</string>
     <string name="tv_lan_saved">手機提交的過濾規則已儲存</string>
     <string name="tv_lan_expired">管理已結束，請重新開啟</string>
+    <string name="tv_sponsor_button">跳過%1$s</string>
 </resources>

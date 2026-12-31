@@ -18,4 +18,5 @@
     <string name="tv_lan_unavailable">Could not start. Connect to Wi-Fi or Ethernet and allow local network access.</string>
     <string name="tv_lan_saved">Saved filter rules from phone</string>
     <string name="tv_lan_expired">Session ended. Reopen to start again.</string>
+    <string name="tv_sponsor_button">Skip %1$s</string>
 </resources>

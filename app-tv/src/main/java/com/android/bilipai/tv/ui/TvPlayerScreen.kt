@@ -78,6 +78,7 @@ private enum class PlayerDialog { Quality, Speed, Episodes, Audio, Language, Sub
 @Composable
 internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Boolean, danmakuEnabled: Boolean,
     nextRelated: suspend (String) -> VideoItem?, onPlayRelated: (SharedPlaybackState, VideoItem) -> Unit,
+    sponsorOptions: com.android.bilipai.tv.TvSponsorOptions? = null,
     blockedDanmaku: String, playback: TvPlaybackOptions, onToggleDanmaku: () -> Unit,
     danmakuSettings: TvDanmakuSettings = TvDanmakuSettings(), onUpdateDanmakuSettings: (TvDanmakuSettings) -> Unit = {},
     onCheckpoint: (SharedPlaybackState) -> Unit, onBack: (SharedPlaybackState) -> Unit, onLogin: (SharedPlaybackState) -> Unit = {}) {
@@ -199,9 +200,12 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         }
     }
 
+    val sponsor = rememberTvSponsor(sponsorOptions, state, session, cid, dialog != null || pendingSeek != null)
+    val skipPrompt = sponsor.prompt?.takeIf { !controls }
     fun leavePlayer() { session.pause(); session.tick(); onBack(session.state.value) }
     fun interact() { lastInteraction = android.os.SystemClock.elapsedRealtime() }
     fun back() {
+        if (skipPrompt != null) { sponsor.dismiss(); return }
         if (upcoming != null) { cancelled = true; upcoming = null; return }
         if (state.status == PlaybackStatus.Ended) cancelled = true
         when (resolveTvPlayerBack(dialog != null, pendingSeek != null, controls)) {
@@ -260,9 +264,13 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                         dialog != null -> false
                         pendingSeek != null -> {
                             if (key.action == KeyEvent.ACTION_UP) {
-                                pendingSeek?.let(session::seekTo)
+                                pendingSeek?.let { sponsor.onUserSeek(it); session.seekTo(it); session.tick() }
                                 restoreFocus = seekFocus; pendingSeek = null; interact()
                             }
+                            true
+                        }
+                        skipPrompt != null -> {
+                            if (key.action == KeyEvent.ACTION_UP) sponsor.skip()
                             true
                         }
                         !controls -> { if (key.action == KeyEvent.ACTION_UP) { session.togglePlayPause(); controls = true }; true }
@@ -287,6 +295,13 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         if (danmakuEnabled && state.status != PlaybackStatus.Failed) {
             TvDanmakuOverlay(blocked = blockedDanmaku, session = session, state = state, cid = cid, settings = danmakuSettings, modifier = Modifier.fillMaxSize())
         }
+        val sponsorMessage = skipPrompt?.let { stringResource(R.string.tv_sponsor_prompt, it.categoryName) }
+            ?: sponsor.notice
+        if (sponsorMessage != null && upcoming == null && pendingSeek == null) {
+            Text(sponsorMessage, modifier = Modifier.align(Alignment.TopStart).padding(24.dp)
+                .background(TvMediaColors.PanelStrong, TvUiTokens.shape(ContainerLevel.Card)).padding(16.dp),
+                color = Color.White, style = MaterialTheme.typography.titleMedium)
+        }
         upcoming?.let { candidate ->
             Text(stringResource(R.string.tv_next_related, countdown, candidate.title),
                 modifier = Modifier.align(Alignment.TopCenter).padding(24.dp)
@@ -299,6 +314,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                 val fraction = (playbackState.value.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f)
                 drawRect(Color.White.copy(alpha = 0.2f))
                 drawRect(color, size = Size(size.width * fraction, size.height))
+                drawSponsorMarkers(sponsor.markers, state.durationMs, size.height)
             }
         }
         if (playback.clock) {
@@ -348,6 +364,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                     bufferedPositionMsProvider = { playbackState.value.bufferedPositionMs },
                     durationMs = state.durationMs,
                     previewPositionMs = pendingSeek,
+                    markers = sponsor.markers,
                     canSeek = state.canSeek,
                     onStartPreview = { pendingSeek = state.positionMs; interact() },
                     modifier = Modifier.fillMaxWidth().focusRequester(seekFocus)
@@ -358,6 +375,11 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                     verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Small)) {
                     TvAppButton(onClick = { interact(); if (state.status == PlaybackStatus.Ended) session.replay() else session.togglePlayPause() },
                         modifier = Modifier.focusRequester(playFocus).testTag("tv-play-pause")) { Text(stringResource(if (state.status == PlaybackStatus.Ended) R.string.tv_action_replay else if (state.playing) R.string.tv_action_pause else R.string.tv_action_play)) }
+                    sponsor.prompt?.let { segment ->
+                        TvAppButton({ sponsor.skip(); playFocus.requestFocus() }) {
+                            Text(stringResource(R.string.tv_sponsor_button, segment.categoryName))
+                        }
+                    }
                     TvAppButton(onClick = { interact(); restoreFocus = qualityFocus; dialog = PlayerDialog.Quality }, modifier = Modifier.focusRequester(qualityFocus)) { Text(stringResource(R.string.tv_quality_button_format, state.qualities.firstOrNull { it.first == state.actualQuality }?.second ?: stringResource(R.string.tv_quality_auto))) }
                     TvAppButton(onClick = { interact(); restoreFocus = speedFocus; dialog = PlayerDialog.Speed }, modifier = Modifier.focusRequester(speedFocus)) { Text(stringResource(R.string.tv_speed_button_format, session.player.playbackParameters.speed.toString())) }
                     TvAppButton({ interact(); restoreFocus = audioFocus; dialog = PlayerDialog.Audio }, Modifier.focusRequester(audioFocus), enabled = state.audioOptions.isNotEmpty()) {

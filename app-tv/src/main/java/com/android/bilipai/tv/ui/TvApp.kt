@@ -106,6 +106,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
             Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                 key(state.route.key) { TvPlayerRoute(state.route, state.quality, state.autoContinue, state.danmakuEnabled,
                     nextRelated = viewModel::nextRelated, onPlayRelated = viewModel::playRelated,
+                    sponsorOptions = state.plugins.activeSponsor,
                     blockedDanmaku = if (state.plugins.danmakuFilter) state.filters.danmaku else "", playback = state.playback, onToggleDanmaku = viewModel::toggleDanmaku,
                     danmakuSettings = state.danmakuSettings, onUpdateDanmakuSettings = viewModel::updateDanmakuSettings,
                     onCheckpoint = viewModel::checkpointPlayback, onBack = viewModel::finishPlayback, onLogin = { viewModel.requestLogin("player", it) }) }

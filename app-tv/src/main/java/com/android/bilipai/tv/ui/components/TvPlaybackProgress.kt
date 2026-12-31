@@ -2,6 +2,8 @@ package com.android.bilipai.tv.ui.components
 
 import androidx.compose.ui.res.stringResource
 import com.android.bilipai.tv.R
+import com.android.bilipai.tv.ui.drawSponsorMarkers
+import com.android.purebilibili.data.model.response.SponsorProgressMarker
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -54,6 +56,7 @@ internal fun TvPlaybackProgress(
     bufferedPositionMsProvider: () -> Long,
     durationMs: Long,
     previewPositionMs: Long?,
+    markers: List<SponsorProgressMarker> = emptyList(),
     canSeek: Boolean,
     onStartPreview: () -> Unit,
     modifier: Modifier = Modifier,
@@ -112,6 +115,7 @@ internal fun TvPlaybackProgress(
                     bufferedColor = colors.onSurface.copy(alpha = 0.4f),
                     inactiveColor = colors.onSurface.copy(alpha = 0.22f),
                 )
+                drawSponsorMarkers(markers, durationMs, trackHeight.toPx())
                 val radius = TvUiTokens.progressThumbSize.toPx() / 2f
                 val fraction = previewPositionMs?.let { resolveProgressFraction(it, durationMs) } ?: actualFraction
                 val x = (size.width * fraction).coerceIn(radius, (size.width - radius).coerceAtLeast(radius))

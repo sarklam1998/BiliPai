@@ -18,4 +18,5 @@
     <string name="tv_lan_unavailable">无法启动管理页，请连接局域网并允许本地网络访问</string>
     <string name="tv_lan_saved">手机提交的过滤规则已保存</string>
     <string name="tv_lan_expired">管理已结束，请重新打开</string>
+    <string name="tv_sponsor_button">跳过%1$s</string>
 </resources>
