@@ -3,52 +3,126 @@ package com.android.bilipai.tv
 import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
 import com.android.purebilibili.core.network.NetworkModule
-import com.android.purebilibili.data.repository.ReleaseVersionPolicy
-import kotlinx.coroutines.CancellationException
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.*
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Request
+import okhttp3.Response
 
-data class TvUpdateState(val loading: Boolean = false, val message: String? = null, val pageUrl: String? = null)
+internal class InvalidTvApk : IOException()
+internal class UpdateHttpError(val status: Int) : IOException()
 
-/** Reject phone releases, even if their version is newer. No APK is downloaded or installed. */
-internal fun matchingTvRelease(metadata: JsonObject, assetNames: Set<String>, packageName: String, versionCode: Long): Boolean {
-    if (metadata["appId"]?.jsonPrimitive?.content != packageName) return false
-    if ((metadata["versionCode"]?.jsonPrimitive?.longOrNull ?: 0) <= versionCode) return false
-    return metadata["artifacts"]?.jsonArray.orEmpty().any {
-        val name = it.jsonObject["name"]?.jsonPrimitive?.content.orEmpty()
-        name.endsWith(".apk", ignoreCase = true) && name in assetNames
+/** Treat both the mirror and the advertised Content-Length as untrusted. */
+internal fun copyTvApk(
+    input: InputStream, output: OutputStream?, release: TvRelease, progress: (Long) -> Unit,
+) {
+    if (release.size !in 1..TV_MAX_APK) throw InvalidTvApk()
+    val digest = MessageDigest.getInstance("SHA-256")
+    val buffer = ByteArray(64 * 1024)
+    var bytes = 0L
+    var lastPercent = -1L
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        bytes += count
+        if (bytes > release.size) throw InvalidTvApk()
+        digest.update(buffer, 0, count)
+        output?.write(buffer, 0, count)
+        val percent = bytes * 100 / release.size
+        if (percent != lastPercent) {
+            lastPercent = percent
+            progress(bytes)
+        }
     }
+    val actual = digest.digest().joinToString("") { "%02x".format(it) }
+    if (bytes != release.size || actual != release.sha256) throw InvalidTvApk()
 }
 
-object TvUpdateRepository {
-    const val feedbackUrl = "https://github.com/sarklam1998/BiliPai/issues/new"
-    private const val releases = "https://api.github.com/repos/sarklam1998/BiliPai/releases?per_page=20"
-    private fun read(context: Context, url: String): String {
-        require(url.startsWith("https://api.github.com/") || url.startsWith("https://github.com/")) { context.getString(R.string.tv_update_invalid_url) }
-        return NetworkModule.okHttpClient.newCall(Request.Builder().url(url).header("Accept", "application/vnd.github+json").build())
-            .execute().use { response -> check(response.isSuccessful) { context.getString(R.string.tv_update_check_failed_http, response.code) }; response.body.string() }
+internal object TvUpdateRepository {
+    const val feedbackUrl = "https://github.com/$TV_REPO/issues/new"
+    private const val MAX_JSON = 2L * 1024 * 1024
+
+    // Keep Bilibili cookies, tokens and API interceptors out of third-party mirror requests.
+    private val client by lazy {
+        NetworkModule.externalMediaOkHttpClient.newBuilder()
+            .followSslRedirects(false)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .build()
     }
-    suspend fun check(context: Context): TvUpdateState = withContext(Dispatchers.IO) {
+
+    private suspend fun <T> request(url: String, apk: Boolean, read: (Response) -> T): T =
+        suspendCancellableCoroutine { continuation ->
+            val request = Request.Builder().url(url)
+                .header("User-Agent", "BiliPai-TV-Android")
+                .header("Cache-Control", "no-cache")
+                .header("Accept", if (apk) "application/octet-stream" else "application/vnd.github+json")
+                .build()
+            val call = client.newCall(request)
+            call.timeout().timeout(if (apk) 300L else 30L, TimeUnit.SECONDS)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    continuation.resumeWith(Result.failure(e))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val result = runCatching {
+                        response.use {
+                            if (it.code != 200) throw UpdateHttpError(it.code)
+                            read(it)
+                        }
+                    }
+                    continuation.resumeWith(result)
+                }
+            })
+        }
+
+    suspend fun check(context: Context, source: TvUpdateSource): TvRelease? = withContext(Dispatchers.IO) {
+        val local = context.packageManager.getPackageInfo(context.packageName, 0)
+        request(source.releasesUrl, apk = false) { response ->
+            val body = response.body
+            if (body.contentLength() > MAX_JSON || body.source().request(MAX_JSON + 1)) throw IOException()
+            latestTvRelease(body.string(), local.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(local))
+        }
+    }
+
+    fun apkFile(context: Context, release: TvRelease) =
+        File(context.cacheDir, "tv-update/${release.sha256}.apk")
+
+    fun verifyCached(context: Context, release: TvRelease) {
+        val file = apkFile(context, release)
+        file.inputStream().buffered().use { copyTvApk(it, null, release) {} }
+        verifyTvPackage(context, file, release)
+    }
+
+    suspend fun download(
+        context: Context, source: TvUpdateSource, release: TvRelease, progress: (Long) -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        val apk = apkFile(context, release)
+        val dir = requireNotNull(apk.parentFile)
+        if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
+        val temp = File.createTempFile("tv-download-", ".apk", context.cacheDir)
         try {
-            val local = context.packageManager.getPackageInfo(context.packageName, 0)
-            val candidates = Json.parseToJsonElement(read(context, releases)).jsonArray
-            val matches = candidates.mapNotNull { element ->
-                val release = element.jsonObject
-                if (release["draft"]?.jsonPrimitive?.booleanOrNull == true) return@mapNotNull null
-                val assets = release["assets"]?.jsonArray.orEmpty().map { it.jsonObject }
-                val metadata = tvReleaseMetadata(release["body"]?.jsonPrimitive?.content.orEmpty())
-                    ?: return@mapNotNull null
-                if (!matchingTvRelease(metadata, assets.map { it["name"]!!.jsonPrimitive.content }.toSet(), context.packageName, PackageInfoCompat.getLongVersionCode(local))) return@mapNotNull null
-                val version = metadata["versionName"]?.jsonPrimitive?.content.orEmpty()
-                if (!ReleaseVersionPolicy.isRemoteNewer(local.versionName.orEmpty(), version)) return@mapNotNull null
-                val page = release["html_url"]?.jsonPrimitive?.content?.takeIf { it.startsWith("https://github.com/sarklam1998/BiliPai/releases/") }
-                    ?: return@mapNotNull null
-                Triple(metadata["versionCode"]!!.jsonPrimitive.long, version, page)
+            request(source.downloadUrl(release.tag), apk = true) { response ->
+                val length = response.body.contentLength()
+                if (length >= 0 && length != release.size) throw InvalidTvApk()
+                temp.outputStream().buffered().use { out ->
+                    copyTvApk(response.body.byteStream(), out, release, progress)
+                }
             }
-            matches.maxByOrNull { it.first }?.let { TvUpdateState(message = context.getString(R.string.tv_update_new_version, it.second), pageUrl = it.third) }
-                ?: TvUpdateState(message = context.getString(R.string.tv_update_none))
-        } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) { TvUpdateState(message = error.message ?: context.getString(R.string.tv_update_check_failed)) }
+            verifyTvPackage(context, temp, release)
+            if (!temp.renameTo(apk)) throw IOException()
+            dir.listFiles()?.filter { it != apk && it.extension == "apk" }?.forEach { it.delete() }
+        } finally {
+            temp.delete()
+        }
     }
 }
