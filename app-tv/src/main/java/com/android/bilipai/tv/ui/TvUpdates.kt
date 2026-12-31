@@ -19,7 +19,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import com.android.bilipai.tv.*
+import com.android.bilipai.tv.R
+import com.android.bilipai.tv.TvRelease
+import com.android.bilipai.tv.TvScreen
+import com.android.bilipai.tv.TvUpdatePhase
+import com.android.bilipai.tv.TvUpdateRepository
+import com.android.bilipai.tv.TvUpdateSource
+import com.android.bilipai.tv.TvUpdateState
+import com.android.bilipai.tv.TvUpdateViewModel
+import com.android.bilipai.tv.tvInstallIntent
+import com.android.bilipai.tv.tvInstallPermissionIntent
 import com.android.bilipai.tv.ui.components.TvAppButton
 import com.android.purebilibili.core.theme.DarkSurfaceElevated
 import com.android.purebilibili.core.ui.ContainerLevel
@@ -131,7 +140,12 @@ internal fun TvUpdateHost(screen: TvScreen, model: TvUpdateViewModel = viewModel
                             try {
                                 permission.launch(tvInstallPermissionIntent(context))
                             } catch (_: RuntimeException) {
-                                model.installError(R.string.tv_update_permission)
+                                // Some TV builds expose only the general security settings.
+                                try {
+                                    permission.launch(android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+                                } catch (_: RuntimeException) {
+                                    model.installError(R.string.tv_update_permission)
+                                }
                             }
                         }
                         else -> Unit

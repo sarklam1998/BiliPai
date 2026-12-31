@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -13,10 +12,14 @@ import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import java.io.File
 
+class TvUpdateFileProvider : FileProvider()
+
 @Suppress("DEPRECATION")
-private fun PackageInfo.currentSigners(): Set<Signature> =
-    if (Build.VERSION.SDK_INT >= 28) signingInfo?.apkContentsSigners.orEmpty().toSet()
-    else signatures.orEmpty().toSet()
+private fun PackageInfo.identity(): TvPackageIdentity {
+    val signers = if (Build.VERSION.SDK_INT >= 28) signingInfo?.apkContentsSigners else signatures
+    return TvPackageIdentity(packageName, versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(this),
+        signers.orEmpty().map { it.toCharsString() }.toSet())
+}
 
 /** Require the exact signing identity of the installed TV app, including on Android 8.x. */
 @Suppress("DEPRECATION")
@@ -26,11 +29,7 @@ internal fun verifyTvPackage(context: Context, file: File, release: TvRelease) {
     val packages = context.packageManager
     val local = packages.getPackageInfo(context.packageName, flags)
     val remote = packages.getPackageArchiveInfo(file.absolutePath, flags) ?: throw InvalidTvApk()
-    val trusted = local.currentSigners()
-    if (remote.packageName != TV_APP_ID || remote.packageName != local.packageName ||
-        remote.versionName != release.version || PackageInfoCompat.getLongVersionCode(remote) != release.code ||
-        !release.newerThan(local.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(local)) ||
-        trusted.isEmpty() || trusted != remote.currentSigners()) throw InvalidTvApk()
+    if (!release.accepts(local.identity(), remote.identity())) throw InvalidTvApk()
 }
 
 internal fun tvInstallPermissionIntent(context: Context) = Intent(

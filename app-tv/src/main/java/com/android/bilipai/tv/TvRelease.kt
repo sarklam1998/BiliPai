@@ -77,3 +77,12 @@ internal fun latestTvRelease(json: String, localVersion: String, localCode: Long
         .mapNotNull(::parseRelease)
         .filter { it.newerThan(localVersion, localCode) }
         .maxByOrNull { it.code }
+
+internal data class TvPackageIdentity(
+    val appId: String, val version: String, val code: Long, val signers: Set<String>,
+)
+
+internal fun TvRelease.accepts(local: TvPackageIdentity, apk: TvPackageIdentity) =
+    local.appId == TV_APP_ID && apk.appId == local.appId &&
+        apk.version == version && apk.code == code && newerThan(local.version, local.code) &&
+        local.signers.isNotEmpty() && apk.signers == local.signers
