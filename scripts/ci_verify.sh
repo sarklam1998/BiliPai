@@ -1,24 +1,13 @@
 #!/usr/bin/env bash
-
+# Local equivalent of the TV build job. Only tag builds get release signing in CI.
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT_DIR"
+case "${1:-Debug}" in
+  Debug|Release) variant="${1:-Debug}" ;;
+  *) echo 'Usage: scripts/ci_verify.sh [Debug|Release]' >&2; exit 2 ;;
+esac
 
-run_step() {
-  local label="$1"
-  shift
-
-  echo
-  echo "==> ${label}"
-  "$@"
-}
-
-echo "Running local CI verification from: $ROOT_DIR"
-
-run_step "Unit tests" ./gradlew :app:testDebugUnitTest
-run_step "Android Lint" ./gradlew :app:lintDebug
-run_step "Debug assemble" ./gradlew :app:assembleDebug
-
-echo
-echo "CI verification completed successfully."
+python3 -B scripts/check_tv_architecture.py
+./gradlew --configure-on-demand -PtvArm64Only=true \
+  :app-tv:testDebugUnitTest ":app-tv:assemble$variant"
