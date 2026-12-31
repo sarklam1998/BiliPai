@@ -5,7 +5,7 @@ package com.android.purebilibili.core.plugin
  *
  * 投屏、签名 CDN 智能选线与设置助手入口默认可用，已保存的启用状态优先。
  */
-internal fun resolvePluginDefaultEnabled(pluginId: String): Boolean {
+fun resolvePluginDefaultEnabled(pluginId: String): Boolean {
     return pluginId in BUILTIN_DEFAULT_ENABLED_PLUGIN_IDS
 }
 

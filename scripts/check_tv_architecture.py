@@ -21,7 +21,7 @@ allowed_dependencies = {
     'design-tokens': set(),
     'material-icons': set(),
     'brand-motion': set(),
-    'core-data': {'network-core', 'settings-core'},
+    'core-data': {'network-core', 'settings-core', 'plugin-sdk'},
     'core-player': {'core-data', 'network-core', 'settings-core', 'danmaku-engine', 'dolby-ffmpeg-decoder'},
 }
 for module, allowed in allowed_dependencies.items():

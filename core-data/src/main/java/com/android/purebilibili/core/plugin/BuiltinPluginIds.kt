@@ -1,6 +1,6 @@
 package com.android.purebilibili.core.plugin
 
-internal object BuiltinPluginIds {
+object BuiltinPluginIds {
     const val SPONSOR_BLOCK = "sponsor_block"
     /** 仅保留用于老用户「去广告增强」配置一次性迁移至「内容过滤」。 */
     const val AD_FILTER = "adfilter"
