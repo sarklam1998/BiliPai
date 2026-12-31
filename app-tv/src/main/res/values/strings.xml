@@ -315,4 +315,11 @@
     <string name="tv_fmt_hours_ago">%1$d小时前</string>
     <string name="tv_fmt_yesterday">昨天 %1$s</string>
     <string name="tv_fmt_days_ago">%1$d天前</string>
+    <string name="tv_start_over">从头播放</string>
+    <string name="tv_default_speed">默认倍速</string>
+    <string name="tv_codec">首选视频编码</string>
+    <string name="tv_mini_progress">常驻播放进度条</string>
+    <string name="tv_seek_preview">快进画面预览</string>
+    <string name="tv_clock">播放时显示时钟</string>
+    <string name="tv_show_controls">开始播放时显示控制栏</string>
 </resources>

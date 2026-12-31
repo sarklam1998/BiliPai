@@ -78,6 +78,7 @@ data class SharedPlaybackState(
 class SharedPlaybackSession(
     context: Context,
     private val preferHardware: Boolean = true,
+    private val preferredVideoCodec: String = "avc1",
 ) : AutoCloseable {
     private val appContext = context.applicationContext
     private val mutableState = MutableStateFlow(SharedPlaybackState())
@@ -293,8 +294,8 @@ class SharedPlaybackSession(
         }) }
         val rawVideo = supported?.getBestVideo(
             quality,
-            preferCodec = "avc1",
-            secondPreferCodec = "hev1",
+            preferCodec = preferredVideoCodec,
+            secondPreferCodec = if (preferredVideoCodec == "avc1") "hev1" else "avc1",
             isHevcSupported = supportsCodecForPreference(MimeTypes.VIDEO_H265),
             isAv1Supported = supportsCodecForPreference(MimeTypes.VIDEO_AV1),
             isDolbyVisionSupported = dolbyVisionSupported,

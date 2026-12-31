@@ -101,6 +101,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
         ) {
             Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                 key(state.route.key) { TvPlayerRoute(state.route, state.quality, state.autoContinue, state.danmakuEnabled,
+                    playback = state.playback, onToggleDanmaku = viewModel::toggleDanmaku,
                     danmakuSettings = state.danmakuSettings, onUpdateDanmakuSettings = viewModel::updateDanmakuSettings,
                     onCheckpoint = viewModel::checkpointPlayback, onBack = viewModel::finishPlayback, onLogin = { viewModel.requestLogin("player", it) }) }
             }
@@ -179,7 +180,8 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                 CompositionLocalProvider(LocalTvInteractive provides (routeKey == state.route.key), LocalTvReturnTarget provides focusReturn, LocalTvBackdropUrl provides pageBackdropUrl) {
                 when (pageState.route.screen) {
                     TvScreen.Detail -> routeStateHolder.SaveableStateProvider(routeKey) {
-                        TvDetailContent(pageState, contentFocus, viewModel::play, viewModel::addWatchLater, viewModel::refresh,
+                        TvDetailContent(pageState, contentFocus, { viewModel.play(it) }, viewModel::addWatchLater, viewModel::refresh,
+                            onStartOver = { viewModel.play(it, fromStart = true) },
                             onBack = { backFromContent() }, onRestoredAction = viewModel::consumeRestoredAction, onLike = viewModel::toggleLike, onFavorite = viewModel::chooseFavorites,
                             onSpace = { pageState.detail?.owner?.let { viewModel.openSpace(it.mid, it.name) } },
                             onCoin = { count, alsoLike -> viewModel.coin(count, alsoLike) },
@@ -196,6 +198,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                         TvSettingsContent(pageState, contentFocus, viewModel::updateQuality,
                             viewModel::toggleAutoContinue, viewModel::toggleDanmaku, viewModel::togglePrivacy, viewModel::clearSearchHistory,
                             viewModel::toggleReduceMotion, viewModel::toggleSimpleEffects, viewModel::checkUpdate,
+                            onPlayback = viewModel::updatePlayback,
                             onDensity = viewModel::updateGridDensity, onDynamicColor = viewModel::toggleDynamicColor,
                             onLanguage = { tag ->
                                 viewModel.updateAppLanguage(tag)

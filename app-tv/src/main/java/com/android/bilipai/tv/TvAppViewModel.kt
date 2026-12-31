@@ -131,6 +131,7 @@ data class TvUiState(
     val account: NavData? = null, val accountError: String? = null, val qr: TvQrState = TvQrState(),
     val query: String = "", val searchHistory: List<String> = emptyList(), val trending: List<String> = emptyList(),
     val suggest: List<String> = emptyList(),
+    val playback: TvPlaybackOptions = TvPlaybackOptions(),
     val quality: Int = 64, val autoContinue: Boolean = false, val privacyMode: Boolean = false,
     val danmakuEnabled: Boolean = true,
     val notice: String? = null,
@@ -161,7 +162,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     private val commentsStates = mutableMapOf<String, TvCommentsState>()
     private val mutableState = MutableStateFlow(TvUiState(route = stack.last(), rootScreen = stack.first().screen,
         query = savedState["query"] ?: "", searchHistory = preferences.searchHistory,
-        quality = preferences.quality, autoContinue = preferences.autoContinue, privacyMode = preferences.privacyMode,
+        playback = preferences.playback, quality = preferences.quality, autoContinue = preferences.autoContinue, privacyMode = preferences.privacyMode,
         danmakuEnabled = preferences.danmakuEnabled, reduceMotion = preferences.reduceMotion, simpleEffects = preferences.simpleEffects,
         dynamicColor = preferences.dynamicColor,
         danmakuSettings = TvDanmakuSettings(
@@ -247,17 +248,18 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     fun playItem(video: VideoItem) {
         val cid = video.cid.takeIf { it > 0 } ?: return openVideo(video)
         navigate(TvRoute(TvScreen.Player, video.bvid,
-            video.aid.takeIf { it > 0 } ?: video.id, cid = cid, label = video.title))
+            video.aid.takeIf { it > 0 } ?: video.id, cid = cid, label = video.title, speed = state.value.playback.speed))
     }
-    fun play(cid: Long) {
+    fun play(cid: Long, fromStart: Boolean = false) {
         val info = mutableState.value.detail ?: return
-        navigate(TvRoute(TvScreen.Player, info.bvid, info.aid, cid = cid, label = info.title))
+        navigate(TvRoute(TvScreen.Player, info.bvid, info.aid, cid = cid, label = info.title,
+            startPositionMs = if (fromStart) 0L else null, speed = state.value.playback.speed))
     }
 
     /** 合集分集直达播放：分集未经详情页，直接携带 bvid/aid/cid 进播放器。 */
     fun playEpisode(bvid: String, aid: Long, cid: Long, label: String = "") {
         if (cid <= 0L || (bvid.isBlank() && aid <= 0L)) return
-        navigate(TvRoute(TvScreen.Player, bvid, aid, cid = cid, label = label))
+        navigate(TvRoute(TvScreen.Player, bvid, aid, cid = cid, label = label, speed = state.value.playback.speed))
     }
 
     /** 详情页评论入口：按当前视频打开只读评论页。 */
@@ -986,6 +988,11 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         if (mutableState.value.update.loading) return
         mutableState.update { it.copy(update = it.update.copy(loading = true, message = null)) }
         viewModelScope.launch { val result = TvUpdateRepository.check(getApplication()); mutableState.update { it.copy(update = result) } }
+    }
+
+    fun updatePlayback(options: TvPlaybackOptions) {
+        preferences.playback = options
+        mutableState.update { it.copy(playback = options) }
     }
 
     fun updateQuality(value: Int) { preferences.quality = value; mutableState.update { it.copy(quality = value) } }

@@ -82,6 +82,7 @@ import com.android.purebilibili.core.theme.DarkSurfaceElevated
 import com.android.purebilibili.core.util.FormatUtils
 import com.android.bilipai.tv.QrPhase
 import com.android.bilipai.tv.TvUiState
+import com.android.bilipai.tv.TvPlaybackOptions
 import com.android.purebilibili.data.model.VideoQuality
 import com.android.purebilibili.data.model.response.VideoItem
 import kotlinx.coroutines.launch
@@ -176,6 +177,7 @@ internal fun TvDetailContent(
     onRestoredAction: () -> Unit = {}, onLike: () -> Unit = {}, onFavorite: () -> Unit = {}, onSpace: () -> Unit = {}, onCoin: (Int, Boolean) -> Unit = { _, _ -> },
     onComments: () -> Unit = {},
     onOpenVideo: (VideoItem) -> Unit = {},
+    onStartOver: (Long) -> Unit = onPlay,
     onPlayEpisode: (String, Long, Long, String) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
@@ -197,6 +199,7 @@ internal fun TvDetailContent(
     val descriptionScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val actionIds = listOf("play", "later", "like", "coin", "favorite", "comments", "space", "expand", "description") +
+        (if (state.detailResumePositionMs > 0) listOf("restart") else emptyList()) +
         (if (info.pages.size > 1) info.pages.map { "part:${it.cid}" } else emptyList()) +
         (if (info.ugc_season != null) listOf("season") else emptyList())
     val actionRequesters = remember(info.bvid, actionIds) {
@@ -286,6 +289,11 @@ internal fun TvDetailContent(
                     onClick = { onPlay(info.cid) },
                     modifier = actionModifier("play").testTag("tv-play"),
                 ) { Text(stringResource(if (state.detailResumePositionMs > 0) R.string.tv_continue_watching else R.string.tv_action_play)) }
+                if (state.detailResumePositionMs > 0) {
+                    TvAppButton({ onStartOver(info.cid) }, actionModifier("restart")) {
+                        Text(stringResource(R.string.tv_start_over))
+                    }
+                }
                 TvAppButton(onClick = onWatchLater, isLoading = state.actionBusy, modifier = actionModifier("later")) { Text(stringResource(R.string.tv_action_watch_later)) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -494,7 +502,9 @@ private fun TvSettingsPanel(title: String, content: @Composable androidx.compose
 
 @Composable
 internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQuality: (Int) -> Unit,
-    onAutoContinue: () -> Unit, onDanmaku: () -> Unit, onPrivacy: () -> Unit, onClearSearchHistory: () -> Unit, onReduceMotion: () -> Unit = {}, onSimpleEffects: () -> Unit = {}, onCheckUpdate: () -> Unit = {}, onDensity: (Float) -> Unit = {}, onDynamicColor: () -> Unit = {}, onLanguage: (String) -> Unit = {}) {
+    onAutoContinue: () -> Unit, onDanmaku: () -> Unit, onPrivacy: () -> Unit, onClearSearchHistory: () -> Unit, onReduceMotion: () -> Unit = {}, onSimpleEffects: () -> Unit = {}, onCheckUpdate: () -> Unit = {}, onDensity: (Float) -> Unit = {}, onDynamicColor: () -> Unit = {}, onLanguage: (String) -> Unit = {},
+    onPlayback: (TvPlaybackOptions) -> Unit) {
+    var playbackDialog by remember { mutableStateOf<Int?>(null) }
     var chooseQuality by remember { mutableStateOf(false) }
     var densityDialog by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
@@ -516,6 +526,29 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
             TvAppButton(onClick = { chooseQuality = true }, modifier = rowModifier.focusRequester(requester)) {
                 Text(stringResource(R.string.tv_settings_default_quality_format, VideoQuality.fromCode(state.quality)?.tvLocalizedLabel() ?: state.quality.toString()))
             }
+            val options = state.playback
+            val speedTitle = stringResource(R.string.tv_default_speed)
+            val codecTitle = stringResource(R.string.tv_codec)
+            val codecs = listOf("" to stringResource(R.string.tv_quality_auto)) +
+                TvPlaybackOptions.codecs.map { it.codecs to it.description }
+            TvAppButton({ playbackDialog = R.string.tv_default_speed }, rowModifier) {
+                Text("$speedTitle  ${options.speed}x")
+            }
+            TvAppButton({ playbackDialog = R.string.tv_codec }, rowModifier) {
+                Text("$codecTitle  ${codecs.toMap()[options.codec].orEmpty()}")
+            }
+            if (playbackDialog == R.string.tv_default_speed) {
+                TvChoiceDialog(speedTitle, TvPlaybackOptions.speeds.map { it to "${it}x" },
+                    { playbackDialog = null }, { onPlayback(options.copy(speed = it)) }, options.speed)
+            }
+            if (playbackDialog == R.string.tv_codec) {
+                TvChoiceDialog(codecTitle, codecs, { playbackDialog = null },
+                    { onPlayback(options.copy(codec = it)) }, options.codec)
+            }
+            PlaybackToggle(R.string.tv_seek_preview, options.seekPreview) { onPlayback(options.copy(seekPreview = it)) }
+            PlaybackToggle(R.string.tv_mini_progress, options.miniProgress) { onPlayback(options.copy(miniProgress = it)) }
+            PlaybackToggle(R.string.tv_clock, options.clock) { onPlayback(options.copy(clock = it)) }
+            PlaybackToggle(R.string.tv_show_controls, options.showControls) { onPlayback(options.copy(showControls = it)) }
             TvNavigationItem(selected = state.autoContinue, onClick = onAutoContinue, modifier = rowModifier) { Text(stringResource(R.string.tv_settings_auto_continue_format, stringResource(if (state.autoContinue) R.string.tv_state_on else R.string.tv_state_off))) }
             TvNavigationItem(selected = state.danmakuEnabled, onClick = onDanmaku, modifier = rowModifier) { Text(stringResource(R.string.tv_settings_danmaku_format, stringResource(if (state.danmakuEnabled) R.string.tv_state_on else R.string.tv_state_off))) }
             Text(stringResource(R.string.tv_settings_quality_hint), style = MaterialTheme.typography.bodyMedium,
@@ -634,5 +667,13 @@ internal fun TvDialogFrame(onDismiss: () -> Unit, content: @Composable (dismiss:
     }
     LaunchedEffect(transition.isIdle, transition.currentState, transition.targetState) {
         if (transition.isIdle && !transition.currentState && !transition.targetState) latestDismiss()
+    }
+}
+
+
+@Composable
+private fun PlaybackToggle(@androidx.annotation.StringRes label: Int, value: Boolean, change: (Boolean) -> Unit) {
+    TvNavigationItem(value, { change(!value) }, Modifier.fillMaxWidth()) {
+        Text(stringResource(label) + "  " + stringResource(if (value) R.string.tv_state_on else R.string.tv_state_off))
     }
 }

@@ -7,6 +7,10 @@ import androidx.compose.ui.res.stringResource
 import com.android.bilipai.tv.R
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.geometry.Size
+import com.android.bilipai.tv.TvPlaybackOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -72,11 +76,12 @@ private enum class PlayerDialog { Quality, Speed, Episodes, Audio, Language, Sub
 
 @Composable
 internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Boolean, danmakuEnabled: Boolean,
+    playback: TvPlaybackOptions, onToggleDanmaku: () -> Unit,
     danmakuSettings: TvDanmakuSettings = TvDanmakuSettings(), onUpdateDanmakuSettings: (TvDanmakuSettings) -> Unit = {},
     onCheckpoint: (SharedPlaybackState) -> Unit, onBack: (SharedPlaybackState) -> Unit, onLogin: (SharedPlaybackState) -> Unit = {}) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    val session = remember { SharedPlaybackSession(context) }
+    val session = remember { SharedPlaybackSession(context, preferredVideoCodec = playback.codec.ifEmpty { "avc1" }) }
     val playbackState = session.state.collectAsStateWithLifecycle()
     val state by playbackState
     var cid by remember { mutableLongStateOf(route.cid) }
@@ -91,7 +96,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     var subtitleRetry by remember { mutableIntStateOf(0) }
     var subtitleInfoRetry by remember { mutableIntStateOf(0) }
     var playOnLoad by remember { mutableStateOf(!route.paused) }
-    var controls by remember { mutableStateOf(route.paused) }
+    var controls by remember { mutableStateOf(route.paused || playback.showControls) }
     var pendingSeek by remember { mutableStateOf<Long?>(null) }
     var seekFocused by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<PlayerDialog?>(null) }
@@ -116,11 +121,11 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer); session.close() }
     }
+    LaunchedEffect(session) { session.setSpeed(route.speed) }
     LaunchedEffect(session, cid, quality, retry, audioQuality, audioLanguage) {
         session.load(SharedPlaybackRequest(route.bvid, route.aid, cid, quality, startPosition, audioQuality, audioLanguage),
             playOnLoad && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
-    LaunchedEffect(session) { session.setSpeed(route.speed) }
     LaunchedEffect(session, cid, quality, retry, audioQuality, audioLanguage) {
         session.state.map { it.failure }.filterNotNull().distinctUntilChangedBy { it.episode }.collect { session.recover() }
     }
@@ -199,12 +204,22 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                     }
                     true
                 }
+                KeyEvent.KEYCODE_MENU -> {
+                    if (key.action == KeyEvent.ACTION_UP && pendingSeek == null) {
+                        controls = true
+                        restoreFocus = danmakuFocus
+                        dialog = PlayerDialog.Danmaku
+                    }
+                    true
+                }
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_REWIND,
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    if (dialog != null || !state.canSeek || state.durationMs <= 0 || controls && !seekFocused && pendingSeek == null) false
+                    val mediaKey = code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || code == KeyEvent.KEYCODE_MEDIA_REWIND
+                    if (dialog != null || !state.canSeek || state.durationMs <= 0 || !mediaKey && controls && !seekFocused && pendingSeek == null) false
                     else {
                         if (key.action == KeyEvent.ACTION_DOWN) {
                             pendingSeek = tvSeekTarget(pendingSeek ?: state.positionMs,
-                                if (code == KeyEvent.KEYCODE_DPAD_LEFT) -10_000 else 10_000, state.durationMs)
+                                if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_MEDIA_REWIND) -10_000 else 10_000, state.durationMs)
                             controls = true
                         }
                         true
@@ -241,6 +256,26 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         } }, update = { it.player = session.player; it.keepScreenOn = state.playing }, modifier = Modifier.fillMaxSize())
         if (danmakuEnabled && state.status != PlaybackStatus.Failed) {
             TvDanmakuOverlay(session = session, state = state, cid = cid, settings = danmakuSettings, modifier = Modifier.fillMaxSize())
+        }
+        if (playback.miniProgress && !controls && state.durationMs > 0 && state.status != PlaybackStatus.Failed) {
+            val color = MaterialTheme.colorScheme.primary
+            Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp)) {
+                val fraction = (playbackState.value.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f)
+                drawRect(Color.White.copy(alpha = 0.2f))
+                drawRect(color, size = Size(size.width * fraction, size.height))
+            }
+        }
+        if (playback.clock) {
+            AndroidView(factory = { ctx -> android.widget.TextClock(ctx).apply {
+                format12Hour = "h:mm a"
+                format24Hour = "HH:mm"
+                setTextColor(android.graphics.Color.WHITE)
+                setShadowLayer(5f, 0f, 2f, android.graphics.Color.BLACK)
+            } }, modifier = Modifier.align(Alignment.TopEnd).padding(20.dp))
+        }
+        if (playback.seekPreview) {
+            TvSeekPreview(state.info?.bvid.orEmpty(), cid, pendingSeek, state.durationMs,
+                Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
         }
         // A pointer has its own activation surface; the native video view never owns D-pad focus.
         if (!controls && state.status != PlaybackStatus.Failed) Box(Modifier.fillMaxSize().clickable { interact(); controls = true })
@@ -313,7 +348,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
             latestCheckpoint(state)
             startPosition = state.positionMs; playOnLoad = session.requestedPlaying; quality = it
         }, selectedValue = state.actualQuality)
-        PlayerDialog.Speed -> TvChoiceDialog(stringResource(R.string.tv_dialog_speed), listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).map { it to "${it}x" },
+        PlayerDialog.Speed -> TvChoiceDialog(stringResource(R.string.tv_dialog_speed), TvPlaybackOptions.speeds.map { it to "${it}x" },
             onDismiss = { dialog = null }, onChoose = { session.setSpeed(it) },
             selectedValue = session.player.playbackParameters.speed)
         PlayerDialog.Episodes -> TvChoiceDialog(stringResource(R.string.tv_section_episodes), state.info?.pages.orEmpty().map { it.cid to "P${it.page} · ${it.part}" },
@@ -336,14 +371,16 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                 else subtitleHolder.select(it)
             }, selectedValue = subtitles.selected?.trackKey.orEmpty())
         // 弹幕设置：父弹窗列四个维度，子弹窗选档后回到父弹窗（BV 式父子衔接，关闭恢复触发按钮）。
-        // 弹幕总开关在设置页，这里不重复提供开关入口。
         PlayerDialog.Danmaku -> TvChoiceDialog(stringResource(R.string.tv_danmaku_settings_title), listOf(
+            "toggle" to stringResource(R.string.tv_settings_danmaku_format,
+                stringResource(if (danmakuEnabled) R.string.tv_state_on else R.string.tv_state_off)),
             "size" to stringResource(R.string.tv_danmaku_size_option_format, tvDanmakuSizeLabel(danmakuSettings.textSizeDp)),
             "area" to stringResource(R.string.tv_danmaku_area_option_format, tvDanmakuAreaLabel(danmakuSettings.displayArea)),
             "opacity" to stringResource(R.string.tv_danmaku_opacity_option_format, tvDanmakuOpacityLabel(danmakuSettings.opacity)),
             "speed" to stringResource(R.string.tv_danmaku_speed_option_format, tvDanmakuSpeedLabel(danmakuSettings.speedScale)),
         ), onDismiss = { dialog = null }, onChoose = { key ->
             dialog = when (key) {
+                "toggle" -> { onToggleDanmaku(); null }
                 "size" -> PlayerDialog.DanmakuSize
                 "area" -> PlayerDialog.DanmakuArea
                 "opacity" -> PlayerDialog.DanmakuOpacity

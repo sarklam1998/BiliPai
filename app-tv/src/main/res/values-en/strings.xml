@@ -315,4 +315,11 @@
     <string name="tv_fmt_hours_ago">%1$dh ago</string>
     <string name="tv_fmt_yesterday">Yesterday %1$s</string>
     <string name="tv_fmt_days_ago">%1$dd ago</string>
+    <string name="tv_start_over">Play from start</string>
+    <string name="tv_default_speed">Default playback speed</string>
+    <string name="tv_codec">Preferred video codec</string>
+    <string name="tv_mini_progress">Always show playback progress</string>
+    <string name="tv_seek_preview">Seek thumbnails</string>
+    <string name="tv_clock">Show clock during playback</string>
+    <string name="tv_show_controls">Show controls on playback start</string>
 </resources>
