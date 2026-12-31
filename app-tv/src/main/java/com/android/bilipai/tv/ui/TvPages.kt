@@ -503,8 +503,10 @@ private fun TvSettingsPanel(title: String, content: @Composable androidx.compose
 @Composable
 internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQuality: (Int) -> Unit,
     onAutoContinue: () -> Unit, onDanmaku: () -> Unit, onPrivacy: () -> Unit, onClearSearchHistory: () -> Unit, onReduceMotion: () -> Unit = {}, onSimpleEffects: () -> Unit = {}, onCheckUpdate: () -> Unit = {}, onDensity: (Float) -> Unit = {}, onDynamicColor: () -> Unit = {}, onLanguage: (String) -> Unit = {},
+    onFilters: (com.android.bilipai.tv.TvContentFilters) -> Unit,
     onClearImages: () -> Unit, onClearLocal: () -> Unit,
     onPlayback: (TvPlaybackOptions) -> Unit, onRegions: (List<Int>) -> Unit) {
+    var filterEditor by remember { mutableStateOf<Int?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var manageRegions by remember { mutableStateOf(false) }
     var playbackDialog by remember { mutableStateOf<Int?>(null) }
@@ -522,7 +524,7 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
     }
     val returnTarget = LocalTvReturnTarget.current
     val dialogOpen = chooseQuality || densityDialog || languageDialog || feedback ||
-        confirmClear || manageRegions || playbackDialog != null
+        confirmClear || manageRegions || playbackDialog != null || filterEditor != null
     LaunchedEffect(requester, interactive, dialogOpen) {
         if (interactive && !dialogOpen) (returnTarget?.requester ?: requester).requestFocus()
     }
@@ -571,6 +573,26 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
             TvAppButton(onClick = { languageDialog = true }, modifier = rowModifier) { Text(stringResource(R.string.tv_settings_language_format, currentLanguageLabel)) }
             Text(stringResource(R.string.tv_settings_visual_hint), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.secondary)
+        }
+        TvSettingsPanel(stringResource(R.string.tv_filter_settings)) {
+            val filters = state.filters
+            val fields = mapOf(R.string.tv_filter_titles to filters.titles,
+                R.string.tv_filter_creators to filters.creators, R.string.tv_filter_danmaku to filters.danmaku)
+            fields.forEach { (id, value) ->
+                TvAppButton({ filterEditor = id }, rowModifier) {
+                    Text(stringResource(id) + if (value.isBlank()) "" else " · $value",
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            filterEditor?.let { id ->
+                TvFilterEditor(stringResource(id), fields.getValue(id), { value ->
+                    onFilters(when (id) {
+                        R.string.tv_filter_titles -> filters.copy(titles = value)
+                        R.string.tv_filter_creators -> filters.copy(creators = value)
+                        else -> filters.copy(danmaku = value)
+                    })
+                }, { filterEditor = null })
+            }
         }
         TvSettingsPanel(stringResource(R.string.tv_settings_panel_privacy)) {
             TvNavigationItem(selected = state.privacyMode, onClick = onPrivacy, modifier = rowModifier) { Text(stringResource(R.string.tv_settings_privacy_mode_format, stringResource(if (state.privacyMode) R.string.tv_state_on else R.string.tv_state_off))) }
@@ -688,5 +710,53 @@ internal fun TvDialogFrame(onDismiss: () -> Unit, content: @Composable (dismiss:
 private fun PlaybackToggle(@androidx.annotation.StringRes label: Int, value: Boolean, change: (Boolean) -> Unit) {
     TvNavigationItem(value, { change(!value) }, Modifier.fillMaxWidth()) {
         Text(stringResource(label) + "  " + stringResource(if (value) R.string.tv_state_on else R.string.tv_state_off))
+    }
+}
+
+@Composable
+private fun TvFilterEditor(title: String, initial: String, save: (String) -> Unit, close: () -> Unit) {
+    var draft by remember { mutableStateOf(initial) }
+    val input = remember { FocusRequester() }
+    val saveFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    TvDialogFrame(close) { dismiss ->
+        val interactive = LocalTvInteractive.current
+        Column(Modifier.widthIn(max = 580.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+            .tvGlass(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated, sampleBackdrop = false)
+            .padding(TvUiTokens.pagePadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.tv_filter_hint))
+            BasicTextField(draft, { draft = it.take(500) }, singleLine = true, readOnly = !interactive,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); saveFocus.requestFocus() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(input)
+                    .onPreviewKeyEvent {
+                        when (it.nativeKeyEvent.keyCode) {
+                            KeyEvent.KEYCODE_DPAD_CENTER -> {
+                                if (it.nativeKeyEvent.action == KeyEvent.ACTION_UP) keyboard?.show()
+                                true
+                            }
+                            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                if (it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
+                                    keyboard?.hide()
+                                    saveFocus.requestFocus()
+                                }
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+                    .tvGlass(TvUiTokens.shape(ContainerLevel.Card), sampleBackdrop = false).padding(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                TvAppButton({ save(draft.trim()); dismiss() }, Modifier.focusRequester(saveFocus)) {
+                    Text(stringResource(R.string.tv_action_save))
+                }
+                TvAppButton({ draft = ""; input.requestFocus() }) { Text(stringResource(R.string.tv_action_clear_search)) }
+                TvAppButton(dismiss) { Text(stringResource(R.string.tv_action_cancel)) }
+            }
+            LaunchedEffect(interactive) { if (interactive) input.requestFocus() }
+        }
     }
 }

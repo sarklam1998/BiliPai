@@ -132,6 +132,7 @@ data class TvUiState(
     val query: String = "", val searchHistory: List<String> = emptyList(), val trending: List<String> = emptyList(),
     val suggest: List<String> = emptyList(),
     val regions: List<Int> = com.android.bilipai.tv.ui.regionLabels.keys.toList(),
+    val filters: TvContentFilters = TvContentFilters(),
     val playback: TvPlaybackOptions = TvPlaybackOptions(),
     val quality: Int = 64, val autoContinue: Boolean = false, val privacyMode: Boolean = false,
     val danmakuEnabled: Boolean = true,
@@ -164,7 +165,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     private val mutableState = MutableStateFlow(TvUiState(route = stack.last(), rootScreen = stack.first().screen,
         query = savedState["query"] ?: "", searchHistory = preferences.searchHistory,
         regions = preferences.regions, catalog = TvCatalogState(regionTid = preferences.regions.first()),
-        playback = preferences.playback, quality = preferences.quality, autoContinue = preferences.autoContinue, privacyMode = preferences.privacyMode,
+        filters = preferences.filters, playback = preferences.playback, quality = preferences.quality, autoContinue = preferences.autoContinue, privacyMode = preferences.privacyMode,
         danmakuEnabled = preferences.danmakuEnabled, reduceMotion = preferences.reduceMotion, simpleEffects = preferences.simpleEffects,
         dynamicColor = preferences.dynamicColor,
         danmakuSettings = TvDanmakuSettings(
@@ -585,7 +586,8 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                     else -> emptyList()
                 }
                 if (ticket != revision) return@launch
-                val validItems = items.filter { it.bvid.isNotBlank() || it.aid > 0 }
+                val valid = items.filter { it.bvid.isNotBlank() || it.aid > 0 }
+                val validItems = if (route.screen in filteredFeeds) mutableState.value.filters.filterFeed(valid) else valid
                 val base = if (reset) emptyList() else previous.items
                 val merged = (base + validItems).distinctBy { it.tvId() }
                 // A short or duplicate recommendation page must not start an infinite fetch loop.
@@ -997,6 +999,13 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         if (mutableState.value.update.loading) return
         mutableState.update { it.copy(update = it.update.copy(loading = true, message = null)) }
         viewModelScope.launch { val result = TvUpdateRepository.check(getApplication()); mutableState.update { it.copy(update = result) } }
+    }
+
+    private val filteredFeeds = setOf(TvScreen.Home, TvScreen.Popular, TvScreen.Region)
+    fun updateFilters(filters: TvContentFilters) {
+        preferences.filters = filters
+        filteredFeeds.forEach { catalogs.remove(TvRoute(it).key) }
+        mutableState.update { it.copy(filters = filters) }
     }
 
     fun updateRegions(ids: List<Int>) {

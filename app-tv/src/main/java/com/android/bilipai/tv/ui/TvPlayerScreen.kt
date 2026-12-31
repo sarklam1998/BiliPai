@@ -76,7 +76,7 @@ private enum class PlayerDialog { Quality, Speed, Episodes, Audio, Language, Sub
 
 @Composable
 internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Boolean, danmakuEnabled: Boolean,
-    playback: TvPlaybackOptions, onToggleDanmaku: () -> Unit,
+    blockedDanmaku: String, playback: TvPlaybackOptions, onToggleDanmaku: () -> Unit,
     danmakuSettings: TvDanmakuSettings = TvDanmakuSettings(), onUpdateDanmakuSettings: (TvDanmakuSettings) -> Unit = {},
     onCheckpoint: (SharedPlaybackState) -> Unit, onBack: (SharedPlaybackState) -> Unit, onLogin: (SharedPlaybackState) -> Unit = {}) {
     val context = LocalContext.current
@@ -255,7 +255,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
             keepScreenOn = true
         } }, update = { it.player = session.player; it.keepScreenOn = state.playing }, modifier = Modifier.fillMaxSize())
         if (danmakuEnabled && state.status != PlaybackStatus.Failed) {
-            TvDanmakuOverlay(session = session, state = state, cid = cid, settings = danmakuSettings, modifier = Modifier.fillMaxSize())
+            TvDanmakuOverlay(blocked = blockedDanmaku, session = session, state = state, cid = cid, settings = danmakuSettings, modifier = Modifier.fillMaxSize())
         }
         if (playback.miniProgress && !controls && state.durationMs > 0 && state.status != PlaybackStatus.Failed) {
             val color = MaterialTheme.colorScheme.primary

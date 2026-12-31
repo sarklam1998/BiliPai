@@ -12,6 +12,15 @@ class TvCatalogTest {
         assertEquals(16, normalizedRegions(emptyList()).size)
     }
 
+    @Test fun `filters support exact and partial matches without empty entries`() {
+        val blocked = keywordMatcher("，trailer,=One, = ,")
+        assertTrue(blocked("New TRAILER"))
+        assertTrue(blocked("one"))
+        assertFalse(blocked("Someone"))
+        assertFalse(blocked(""))
+        assertFalse(keywordMatcher("")("normal"))
+    }
+
     @Test fun `popular and regions reach the catalog loader`() {
         assertTrue(TvScreen.Popular.isCatalog)
         assertTrue(TvScreen.Region.isCatalog)

@@ -346,4 +346,9 @@
     <string name="tv_images_cleared">Image cache cleared</string>
     <string name="tv_cache_error">Could not clear the image cache</string>
     <string name="tv_local_cleared">Local playback progress cleared</string>
+    <string name="tv_filter_settings">Content filters</string>
+    <string name="tv_filter_hint">Separate keywords with commas. Use = for exact matches. Save an empty list to clear.</string>
+    <string name="tv_filter_titles">Home, popular and categories · title filters</string>
+    <string name="tv_filter_creators">Home, popular and categories · creator filters</string>
+    <string name="tv_filter_danmaku">Danmaku filters</string>
 </resources>

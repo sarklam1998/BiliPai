@@ -149,6 +149,7 @@ private fun buildTvDanmakuRenderConfig(
  */
 @Composable
 internal fun TvDanmakuOverlay(
+    blocked: String,
     session: SharedPlaybackSession,
     state: SharedPlaybackState,
     cid: Long,
@@ -180,7 +181,7 @@ internal fun TvDanmakuOverlay(
 
     // 加载当前 cid 的全部分段。duration 变化（切 P）会触发重载；仓库层有字节缓存，重载代价低。
     // segmentIndices 仅作引擎窗口簿记，TV 走 replaceWindow 全量时间线，不依赖其连续性。
-    LaunchedEffect(renderView, cid, state.durationMs) {
+    LaunchedEffect(renderView, cid, state.durationMs, blocked) {
         val view = renderView ?: return@LaunchedEffect
         if (cid <= 0L || state.durationMs <= 0L) return@LaunchedEffect
         val engine = view.engine
@@ -188,8 +189,14 @@ internal fun TvDanmakuOverlay(
         val segments = withContext(Dispatchers.IO) {
             DanmakuContentRepository.getDanmakuSegments(cid, state.durationMs)
         }
-        val parsed = withContext(Dispatchers.Default) { DanmakuParser.parseProtobuf(segments) }
-        if (parsed.serverDisabled || parsed.standardList.isEmpty()) return@LaunchedEffect
+        val items = withContext(Dispatchers.Default) {
+            val parsed = DanmakuParser.parseProtobuf(segments)
+            if (parsed.serverDisabled) return@withContext emptyList()
+            if (blocked.isBlank()) return@withContext parsed.standardList
+            val matches = com.android.bilipai.tv.keywordMatcher(blocked)
+            parsed.standardList.filterNot { matches(it.mergedOriginalText ?: it.text.orEmpty()) }
+        }
+        if (items.isEmpty()) { engine.clear(); return@LaunchedEffect }
         engine.updateConfig(
             buildTvDanmakuRenderConfig(
                 viewportHeightPx = view.height,
@@ -202,7 +209,7 @@ internal fun TvDanmakuOverlay(
             DanmakuWindow(
                 anchorSegment = 1,
                 segmentIndices = (1..segments.size).toList(),
-                items = parsed.standardList,
+                items = items,
             ),
             player.currentPosition,
         )

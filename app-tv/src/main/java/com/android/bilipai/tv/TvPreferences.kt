@@ -12,6 +12,11 @@ class TvPreferences(context: Context) {
     var simpleEffects: Boolean
         get() = prefs.getBoolean("simple_effects", false)
         set(value) { prefs.edit().putBoolean("simple_effects", value).apply() }
+    var filters: TvContentFilters
+        get() = runCatching {
+            Json.decodeFromString<TvContentFilters>(prefs.getString("filters", null) ?: "{}")
+        }.getOrDefault(TvContentFilters())
+        set(value) { prefs.edit().putString("filters", Json.encodeToString(value)).apply() }
     var playback: TvPlaybackOptions
         get() = runCatching {
             Json.decodeFromString<TvPlaybackOptions>(prefs.getString("playback", null) ?: "{}")

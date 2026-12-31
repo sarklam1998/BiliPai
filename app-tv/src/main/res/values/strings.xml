@@ -346,4 +346,9 @@
     <string name="tv_images_cleared">图片缓存已清理</string>
     <string name="tv_cache_error">图片缓存清理失败</string>
     <string name="tv_local_cleared">已清除本机续播记录</string>
+    <string name="tv_filter_settings">内容过滤</string>
+    <string name="tv_filter_hint">用逗号分隔多个关键词，加 = 表示完全匹配。清空后保存即可取消过滤。</string>
+    <string name="tv_filter_titles">推荐、热门和分区 · 标题屏蔽词</string>
+    <string name="tv_filter_creators">推荐、热门和分区 · UP 主屏蔽词</string>
+    <string name="tv_filter_danmaku">弹幕屏蔽词</string>
 </resources>

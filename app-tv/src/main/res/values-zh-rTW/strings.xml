@@ -346,4 +346,9 @@
     <string name="tv_images_cleared">圖片快取已清除</string>
     <string name="tv_cache_error">圖片快取清除失敗</string>
     <string name="tv_local_cleared">已清除本機續播記錄</string>
+    <string name="tv_filter_settings">內容過濾</string>
+    <string name="tv_filter_hint">用逗號分隔多個關鍵字，加 = 表示完全相符。清空後儲存即可取消過濾。</string>
+    <string name="tv_filter_titles">推薦、熱門和分區 · 標題封鎖詞</string>
+    <string name="tv_filter_creators">推薦、熱門和分區 · UP 主封鎖詞</string>
+    <string name="tv_filter_danmaku">彈幕封鎖詞</string>
 </resources>
