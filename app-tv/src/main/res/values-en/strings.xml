@@ -340,4 +340,10 @@
     <string name="tv_region_reset">Reset categories</string>
     <string name="tv_region_hide">Hide</string>
     <string name="tv_region_show">Show</string>
+    <string name="tv_clear_images">Clear image cache</string>
+    <string name="tv_clear_local">Clear local playback progress</string>
+    <string name="tv_clear_local_confirm">Clear local progress? Cloud history is kept and may sync again.</string>
+    <string name="tv_images_cleared">Image cache cleared</string>
+    <string name="tv_cache_error">Could not clear the image cache</string>
+    <string name="tv_local_cleared">Local playback progress cleared</string>
 </resources>

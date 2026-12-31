@@ -460,7 +460,10 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
             TvScreen.Detail -> loadDetail()
             TvScreen.Comments -> if (mutableState.value.comments.items.isEmpty()) loadCommentsList(reset = true)
             TvScreen.Login -> {
-                if (TokenManager.sessDataCache.isNullOrBlank()) refreshQr()
+                if (pendingAction != null || TokenManager.sessDataCache.isNullOrBlank()) {
+                    mutableState.update { it.copy(account = null) }
+                    refreshQr()
+                }
                 else {
                     contentJob = viewModelScope.launch {
                         refreshAccount().join()
@@ -734,9 +737,16 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 }
                 mutableState.update { it.copy(qr = TvQrState(QrPhase.Waiting, bitmap)) }
                 val expiresAt = android.os.SystemClock.elapsedRealtime() + 180_000L
+                var networkFailures = 0
                 while (android.os.SystemClock.elapsedRealtime() < expiresAt) {
                     delay(2_000)
-                    val poll = withContext(Dispatchers.IO) { QrLoginRepository.poll(code) }
+                    val poll = try {
+                        withContext(Dispatchers.IO) { QrLoginRepository.poll(code) }
+                    } catch (e: java.io.IOException) {
+                        if (++networkFailures >= 3) throw e
+                        continue
+                    }
+                    networkFailures = 0
                     when (poll.code) {
                         0 -> {
                             SessionRepository.completeQrLogin(getApplication(), poll)
@@ -791,9 +801,6 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 startPositionMs = snapshot.positionMs, paused = !snapshot.playing, speed = snapshot.speed)
         }
         navigate(TvRoute(TvScreen.Login))
-        // Expired cookies must not make the login page render an obsolete account card.
-        mutableState.update { it.copy(account = null) }
-        refreshQr()
     }
     private fun isAuthenticationFailure(error: Throwable): Boolean =
         (error as? ContentRequestException)?.code == -101 ||
@@ -1092,6 +1099,31 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         preferences.gridDensity = scale
         mutableState.update { it.copy(gridDensity = scale) }
     }
+    fun clearLocalProgress() {
+        continueJob?.cancel()
+        recent.clear(TokenManager.midCache)
+        preferences.clearLastParts()
+        details.clear()
+        catalogs.keys.removeAll { it.startsWith("History:") || it.startsWith("WatchLater:") }
+        mutableState.update { it.copy(continuing = emptyList()) }
+        feedback(str(R.string.tv_local_cleared))
+    }
+
+    fun clearImages() {
+        viewModelScope.launch {
+            try {
+                val loader = coil3.SingletonImageLoader.get(getApplication<Application>())
+                loader.memoryCache?.clear()
+                withContext(Dispatchers.IO) { loader.diskCache?.clear() }
+                feedback(str(R.string.tv_images_cleared))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                feedback(str(R.string.tv_cache_error))
+            }
+        }
+    }
+
     fun clearSearchHistory() { preferences.clearSearchHistory(); mutableState.update { it.copy(searchHistory = emptyList()) } }
 
     override fun onCleared() { continueJob?.cancel(); actionJob?.cancel(); qrJob?.cancel(); contentJob?.cancel(); accountJob?.cancel(); commentsJob?.cancel(); super.onCleared() }

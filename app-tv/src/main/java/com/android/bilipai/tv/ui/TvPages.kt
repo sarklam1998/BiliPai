@@ -503,7 +503,9 @@ private fun TvSettingsPanel(title: String, content: @Composable androidx.compose
 @Composable
 internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQuality: (Int) -> Unit,
     onAutoContinue: () -> Unit, onDanmaku: () -> Unit, onPrivacy: () -> Unit, onClearSearchHistory: () -> Unit, onReduceMotion: () -> Unit = {}, onSimpleEffects: () -> Unit = {}, onCheckUpdate: () -> Unit = {}, onDensity: (Float) -> Unit = {}, onDynamicColor: () -> Unit = {}, onLanguage: (String) -> Unit = {},
+    onClearImages: () -> Unit, onClearLocal: () -> Unit,
     onPlayback: (TvPlaybackOptions) -> Unit, onRegions: (List<Int>) -> Unit) {
+    var confirmClear by remember { mutableStateOf(false) }
     var manageRegions by remember { mutableStateOf(false) }
     var playbackDialog by remember { mutableStateOf<Int?>(null) }
     var chooseQuality by remember { mutableStateOf(false) }
@@ -518,8 +520,11 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
         "en" -> stringResource(R.string.tv_settings_language_en)
         else -> stringResource(R.string.tv_settings_language_system)
     }
-    LaunchedEffect(requester, chooseQuality, densityDialog, languageDialog, interactive, feedback) {
-        if (!chooseQuality && !densityDialog && !languageDialog && !feedback && interactive) requester.requestFocus()
+    val returnTarget = LocalTvReturnTarget.current
+    val dialogOpen = chooseQuality || densityDialog || languageDialog || feedback ||
+        confirmClear || manageRegions || playbackDialog != null
+    LaunchedEffect(requester, interactive, dialogOpen) {
+        if (interactive && !dialogOpen) (returnTarget?.requester ?: requester).requestFocus()
     }
     Column(Modifier.fillMaxSize().padding(horizontal = TvUiTokens.pagePadding).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Large)) {
         Text(stringResource(R.string.tv_settings_title), style = MaterialTheme.typography.headlineMedium)
@@ -569,6 +574,11 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
         }
         TvSettingsPanel(stringResource(R.string.tv_settings_panel_privacy)) {
             TvNavigationItem(selected = state.privacyMode, onClick = onPrivacy, modifier = rowModifier) { Text(stringResource(R.string.tv_settings_privacy_mode_format, stringResource(if (state.privacyMode) R.string.tv_state_on else R.string.tv_state_off))) }
+            TvAppButton(onClearImages, rowModifier) { Text(stringResource(R.string.tv_clear_images)) }
+            TvAppButton({ confirmClear = true }, rowModifier) { Text(stringResource(R.string.tv_clear_local)) }
+            if (confirmClear) TvChoiceDialog(stringResource(R.string.tv_clear_local_confirm),
+                listOf(false to stringResource(R.string.tv_action_cancel), true to stringResource(R.string.tv_action_confirm_clear)),
+                { confirmClear = false }, { if (it) onClearLocal() })
             TvAppButton(onClick = onClearSearchHistory, modifier = rowModifier) { Text(stringResource(R.string.tv_action_clear_search_history)) }
         }
         TvSettingsPanel(stringResource(R.string.tv_settings_panel_about)) {

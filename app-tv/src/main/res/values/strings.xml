@@ -340,4 +340,10 @@
     <string name="tv_region_reset">恢复默认分区</string>
     <string name="tv_region_hide">隐藏</string>
     <string name="tv_region_show">显示</string>
+    <string name="tv_clear_images">清理图片缓存</string>
+    <string name="tv_clear_local">清除本机续播记录</string>
+    <string name="tv_clear_local_confirm">清除本机续播记录？云端历史将保留，登录后可能重新同步。</string>
+    <string name="tv_images_cleared">图片缓存已清理</string>
+    <string name="tv_cache_error">图片缓存清理失败</string>
+    <string name="tv_local_cleared">已清除本机续播记录</string>
 </resources>

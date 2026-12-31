@@ -199,6 +199,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                         TvSettingsContent(pageState, contentFocus, viewModel::updateQuality,
                             viewModel::toggleAutoContinue, viewModel::toggleDanmaku, viewModel::togglePrivacy, viewModel::clearSearchHistory,
                             viewModel::toggleReduceMotion, viewModel::toggleSimpleEffects, viewModel::checkUpdate,
+                            onClearImages = viewModel::clearImages, onClearLocal = viewModel::clearLocalProgress,
                             onPlayback = viewModel::updatePlayback, onRegions = viewModel::updateRegions,
                             onDensity = viewModel::updateGridDensity, onDynamicColor = viewModel::toggleDynamicColor,
                             onLanguage = { tag ->

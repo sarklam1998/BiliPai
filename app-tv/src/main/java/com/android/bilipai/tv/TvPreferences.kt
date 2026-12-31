@@ -64,6 +64,8 @@ class TvPreferences(context: Context) {
         get() = runCatching { Json.decodeFromString<List<Pair<String, Long>>>(prefs.getString("last_parts", "[]") ?: "[]") }.getOrDefault(emptyList())
         set(value) { prefs.edit().putString("last_parts", Json.encodeToString(value)).apply() }
 
+    fun clearLastParts() { lastParts = emptyList() }
+
     fun lastPlayedCid(bvid: String, aid: Long): Long {
         val keys = listOfNotNull(bvid.takeIf { it.isNotBlank() }, aid.takeIf { it > 0 }?.let { "aid:$it" })
         val parts = lastParts
