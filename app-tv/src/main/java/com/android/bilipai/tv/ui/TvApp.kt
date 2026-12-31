@@ -75,7 +75,10 @@ import com.android.purebilibili.data.repository.SearchDuration
 @Composable
 fun TvApp(viewModel: TvAppViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    TvTheme(state.reduceMotion, state.simpleEffects) { TvAppContent(state, viewModel) }
+    TvTheme(state.reduceMotion, state.simpleEffects) {
+        TvAppContent(state, viewModel)
+        TvUpdateHost(state.route.screen)
+    }
 }
 
 @Composable
@@ -199,7 +202,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                         val activityContext = androidx.compose.ui.platform.LocalContext.current
                         TvSettingsContent(pageState, contentFocus, viewModel::updateQuality,
                             viewModel::toggleAutoContinue, viewModel::toggleDanmaku, viewModel::togglePrivacy, viewModel::clearSearchHistory,
-                            viewModel::toggleReduceMotion, viewModel::toggleSimpleEffects, viewModel::checkUpdate,
+                            viewModel::toggleReduceMotion, viewModel::toggleSimpleEffects,
                             onFilters = viewModel::updateFilters,
                             onClearImages = viewModel::clearImages, onClearLocal = viewModel::clearLocalProgress,
                             onPlayback = viewModel::updatePlayback, onRegions = viewModel::updateRegions,

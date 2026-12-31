@@ -144,7 +144,6 @@ data class TvUiState(
     val moveTargets: List<FavFolder>? = null, val moveCopy: Boolean = false, val moveAids: Set<Long> = emptySet(),
     val related: List<VideoItem> = emptyList(), val relatedLoading: Boolean = false, val creator: CreatorCardStats? = null,
     val feedbackId: Int = 0, val resumeAction: String? = null,
-    val update: TvUpdateState = TvUpdateState(),
     val danmakuSettings: TvDanmakuSettings = TvDanmakuSettings(),
     val gridDensity: Float = 1f,
     val appLanguage: String = "",
@@ -1015,12 +1014,6 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         preferences.dynamicColor = !preferences.dynamicColor
         mutableState.update { it.copy(dynamicColor = preferences.dynamicColor) }
     }
-    fun checkUpdate() {
-        if (mutableState.value.update.loading) return
-        mutableState.update { it.copy(update = it.update.copy(loading = true, message = null)) }
-        viewModelScope.launch { val result = TvUpdateRepository.check(getApplication()); mutableState.update { it.copy(update = result) } }
-    }
-
     private val filteredFeeds = setOf(TvScreen.Home, TvScreen.Popular, TvScreen.Region)
     fun updateFilters(filters: TvContentFilters) {
         preferences.filters = filters

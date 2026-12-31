@@ -35,7 +35,7 @@
     <string name="tv_feedback_coined">投幣成功</string>
     <string name="tv_update_invalid_url">發行網址無效</string>
     <string name="tv_update_check_failed_http">檢查更新失敗（HTTP %1$d）</string>
-    <string name="tv_update_new_version">TV 新版本 %1$s，掃碼進入下載頁</string>
+    <string name="tv_update_new_version">發現 TV 新版本 %1$s</string>
     <string name="tv_update_none">暫無較新的 TV 發行包</string>
     <string name="tv_update_check_failed">檢查更新失敗，請重試</string>
     <string name="tv_subtitle_info_load_failed">字幕資訊讀取失敗</string>
@@ -353,4 +353,19 @@
     <string name="tv_filter_danmaku">彈幕封鎖詞</string>
     <string name="tv_auto_related">播完最後一集後連播相關推薦</string>
     <string name="tv_next_related">%1$d 秒後播放 · %2$s（按返回取消）</string>
+    <string name="tv_update_direct">GitHub 直連</string>
+    <string name="tv_update_source">更新來源</string>
+    <string name="tv_update_source_format">更新來源 · %1$s</string>
+    <string name="tv_update_package">%1$s · arm64 · %2$.1f MiB</string>
+    <string name="tv_update_progress">下載中 %1$d%% · %2$.1f / %3$.1f MiB</string>
+    <string name="tv_update_download">下載更新</string>
+    <string name="tv_update_later">稍後再說</string>
+    <string name="tv_update_cancel">取消下載</string>
+    <string name="tv_update_background">背景下載</string>
+    <string name="tv_update_install">安裝更新</string>
+    <string name="tv_update_verified">安裝套件驗證通過。請在系統安裝程式中確認升級。</string>
+    <string name="tv_update_permission">請在系統設定中允許 BiliPai TV 安裝未知應用程式，再選擇安裝更新。</string>
+    <string name="tv_update_installer_missing">無法開啟系統安裝程式，請檢查裝置安裝限制。</string>
+    <string name="tv_update_invalid_apk">安裝套件驗證失敗，請切換更新來源後重試。</string>
+    <string name="tv_update_download_failed">下載失敗，請檢查網路和可用空間後重試。</string>
 </resources>

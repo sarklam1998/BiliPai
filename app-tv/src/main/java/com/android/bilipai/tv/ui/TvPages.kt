@@ -502,7 +502,7 @@ private fun TvSettingsPanel(title: String, content: @Composable androidx.compose
 
 @Composable
 internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQuality: (Int) -> Unit,
-    onAutoContinue: () -> Unit, onDanmaku: () -> Unit, onPrivacy: () -> Unit, onClearSearchHistory: () -> Unit, onReduceMotion: () -> Unit = {}, onSimpleEffects: () -> Unit = {}, onCheckUpdate: () -> Unit = {}, onDensity: (Float) -> Unit = {}, onDynamicColor: () -> Unit = {}, onLanguage: (String) -> Unit = {},
+    onAutoContinue: () -> Unit, onDanmaku: () -> Unit, onPrivacy: () -> Unit, onClearSearchHistory: () -> Unit, onReduceMotion: () -> Unit = {}, onSimpleEffects: () -> Unit = {}, onDensity: (Float) -> Unit = {}, onDynamicColor: () -> Unit = {}, onLanguage: (String) -> Unit = {},
     onFilters: (com.android.bilipai.tv.TvContentFilters) -> Unit,
     onClearImages: () -> Unit, onClearLocal: () -> Unit,
     onPlayback: (TvPlaybackOptions) -> Unit, onRegions: (List<Int>) -> Unit) {
@@ -609,9 +609,7 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
             val version = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
             Text(stringResource(R.string.tv_settings_version_format, version), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TvAppButton(onCheckUpdate, rowModifier, isLoading = state.update.loading) { Text(stringResource(R.string.tv_action_check_update)) }
-            state.update.message?.let { Text(it, modifier = rowModifier) }
-            state.update.pageUrl?.let { TvLinkQr(it, stringResource(R.string.tv_qr_download_hint)) }
+            TvUpdateSettings()
             TvAppButton({ feedback = true }, rowModifier) { Text(stringResource(R.string.tv_action_feedback)) }
         }
     }
