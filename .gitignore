@@ -202,3 +202,7 @@ reasonix.toml
 docs-site/node_modules/
 docs-site/.vitepress/cache/
 docs-site/.vitepress/dist/
+
+# TV 本地交接产物
+/.local-git/
+/releases/
