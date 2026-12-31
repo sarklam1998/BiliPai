@@ -351,4 +351,6 @@
     <string name="tv_filter_titles">Home, popular and categories · title filters</string>
     <string name="tv_filter_creators">Home, popular and categories · creator filters</string>
     <string name="tv_filter_danmaku">Danmaku filters</string>
+    <string name="tv_auto_related">Autoplay a related video after the last part</string>
+    <string name="tv_next_related">Up next in %1$d s · %2$s (Back to cancel)</string>
 </resources>

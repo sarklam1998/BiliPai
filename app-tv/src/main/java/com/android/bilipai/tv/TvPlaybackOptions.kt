@@ -10,6 +10,7 @@ data class TvPlaybackOptions(
     val seekPreview: Boolean = true,
     val miniProgress: Boolean = false,
     val clock: Boolean = false,
+    val autoRelated: Boolean = false,
     val showControls: Boolean = false,
 ) {
     companion object {

@@ -351,4 +351,6 @@
     <string name="tv_filter_titles">推薦、熱門和分區 · 標題封鎖詞</string>
     <string name="tv_filter_creators">推薦、熱門和分區 · UP 主封鎖詞</string>
     <string name="tv_filter_danmaku">彈幕封鎖詞</string>
+    <string name="tv_auto_related">播完最後一集後連播相關推薦</string>
+    <string name="tv_next_related">%1$d 秒後播放 · %2$s（按返回取消）</string>
 </resources>

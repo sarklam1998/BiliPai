@@ -60,6 +60,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.android.purebilibili.core.ui.AppSpacingTokens
 import com.android.purebilibili.core.ui.ContainerLevel
+import com.android.purebilibili.data.model.response.VideoItem
 import com.android.bilipai.tv.TvRoute
 import com.android.purebilibili.core.player.PlaybackFailureReason
 import com.android.purebilibili.core.player.PlaybackStatus
@@ -76,6 +77,7 @@ private enum class PlayerDialog { Quality, Speed, Episodes, Audio, Language, Sub
 
 @Composable
 internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Boolean, danmakuEnabled: Boolean,
+    nextRelated: suspend (String) -> VideoItem?, onPlayRelated: (SharedPlaybackState, VideoItem) -> Unit,
     blockedDanmaku: String, playback: TvPlaybackOptions, onToggleDanmaku: () -> Unit,
     danmakuSettings: TvDanmakuSettings = TvDanmakuSettings(), onUpdateDanmakuSettings: (TvDanmakuSettings) -> Unit = {},
     onCheckpoint: (SharedPlaybackState) -> Unit, onBack: (SharedPlaybackState) -> Unit, onLogin: (SharedPlaybackState) -> Unit = {}) {
@@ -144,15 +146,35 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
             }
         }
     }
-    LaunchedEffect(state.status, autoContinue) {
-        if (state.status != PlaybackStatus.Ended) return@LaunchedEffect
+    var upcoming by remember(cid, state.status) { mutableStateOf<VideoItem?>(null) }
+    var countdown by remember { mutableIntStateOf(8) }
+    var cancelled by remember(cid, state.status) { mutableStateOf(false) }
+    LaunchedEffect(state.status, autoContinue, cancelled) {
+        if (state.status != PlaybackStatus.Ended || cancelled) return@LaunchedEffect
         val pages = state.info?.pages.orEmpty()
         val currentIndex = pages.indexOfFirst { it.cid == state.info?.cid }
         val next = if (currentIndex >= 0) pages.getOrNull(currentIndex + 1) else null
         if (autoContinue && next != null) {
             latestCheckpoint(state)
             startPosition = 0; cid = next.cid; playOnLoad = true
-        } else controls = true
+        } else {
+            controls = true
+            if (next != null || !playback.autoRelated || cancelled || dialog != null) return@LaunchedEffect
+            val bvid = state.info?.bvid?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+            val candidate = nextRelated(bvid) ?: return@LaunchedEffect
+            if (cancelled) return@LaunchedEffect
+            upcoming = candidate
+            for (seconds in 8 downTo 1) {
+                countdown = seconds
+                delay(1_000)
+                if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+                    session.state.value.status != PlaybackStatus.Ended) {
+                    upcoming = null
+                    return@LaunchedEffect
+                }
+            }
+            onPlayRelated(session.state.value, candidate)
+        }
     }
     LaunchedEffect(cid, state.canSeek) {
         if (!state.canSeek && pendingSeek != null) {
@@ -180,6 +202,8 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     fun leavePlayer() { session.pause(); session.tick(); onBack(session.state.value) }
     fun interact() { lastInteraction = android.os.SystemClock.elapsedRealtime() }
     fun back() {
+        if (upcoming != null) { cancelled = true; upcoming = null; return }
+        if (state.status == PlaybackStatus.Ended) cancelled = true
         when (resolveTvPlayerBack(dialog != null, pendingSeek != null, controls)) {
             TvPlayerBackAction.CloseDialog -> dialog = null
             TvPlayerBackAction.CancelSeek -> { restoreFocus = seekFocus; pendingSeek = null; interact() }
@@ -193,7 +217,13 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         .onPreviewKeyEvent { event ->
             val key = event.nativeKeyEvent
             val code = key.keyCode
-            if (key.action == KeyEvent.ACTION_DOWN) interact()
+            if (key.action == KeyEvent.ACTION_DOWN) {
+                interact()
+                if (state.status == PlaybackStatus.Ended && code != KeyEvent.KEYCODE_BACK) {
+                    cancelled = true
+                    upcoming = null
+                }
+            }
             if (state.status == PlaybackStatus.Failed) return@onPreviewKeyEvent false
             when (code) {
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> {
@@ -256,6 +286,12 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         } }, update = { it.player = session.player; it.keepScreenOn = state.playing }, modifier = Modifier.fillMaxSize())
         if (danmakuEnabled && state.status != PlaybackStatus.Failed) {
             TvDanmakuOverlay(blocked = blockedDanmaku, session = session, state = state, cid = cid, settings = danmakuSettings, modifier = Modifier.fillMaxSize())
+        }
+        upcoming?.let { candidate ->
+            Text(stringResource(R.string.tv_next_related, countdown, candidate.title),
+                modifier = Modifier.align(Alignment.TopCenter).padding(24.dp)
+                    .background(TvMediaColors.PanelStrong, TvUiTokens.shape(ContainerLevel.Card)).padding(16.dp),
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (playback.miniProgress && !controls && state.durationMs > 0 && state.status != PlaybackStatus.Failed) {
             val color = MaterialTheme.colorScheme.primary

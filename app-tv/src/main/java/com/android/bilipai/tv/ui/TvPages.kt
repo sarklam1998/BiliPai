@@ -553,6 +553,7 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
                 TvChoiceDialog(codecTitle, codecs, { playbackDialog = null },
                     { onPlayback(options.copy(codec = it)) }, options.codec)
             }
+            PlaybackToggle(R.string.tv_auto_related, options.autoRelated) { onPlayback(options.copy(autoRelated = it)) }
             PlaybackToggle(R.string.tv_seek_preview, options.seekPreview) { onPlayback(options.copy(seekPreview = it)) }
             PlaybackToggle(R.string.tv_mini_progress, options.miniProgress) { onPlayback(options.copy(miniProgress = it)) }
             PlaybackToggle(R.string.tv_clock, options.clock) { onPlayback(options.copy(clock = it)) }

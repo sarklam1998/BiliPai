@@ -351,4 +351,6 @@
     <string name="tv_filter_titles">推荐、热门和分区 · 标题屏蔽词</string>
     <string name="tv_filter_creators">推荐、热门和分区 · UP 主屏蔽词</string>
     <string name="tv_filter_danmaku">弹幕屏蔽词</string>
+    <string name="tv_auto_related">播完最后一集后连播相关推荐</string>
+    <string name="tv_next_related">%1$d 秒后播放 · %2$s（按返回取消）</string>
 </resources>

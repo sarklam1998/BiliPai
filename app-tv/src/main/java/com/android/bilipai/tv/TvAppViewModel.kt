@@ -253,6 +253,26 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         navigate(TvRoute(TvScreen.Player, video.bvid,
             video.aid.takeIf { it > 0 } ?: video.id, cid = cid, label = video.title, speed = state.value.playback.speed))
     }
+    private val relatedQueueHistory = linkedSetOf<String>()
+
+    suspend fun nextRelated(bvid: String): VideoItem? {
+        val videos = VideoCatalogRepository.getRelatedVideos(bvid).map { it.toVideoItem() }
+        return state.value.filters.filterFeed(videos).firstOrNull {
+            it.bvid.isNotBlank() && it.bvid != bvid && it.bvid !in relatedQueueHistory && it.cid > 0
+        }
+    }
+
+    fun playRelated(snapshot: SharedPlaybackState, video: VideoItem) {
+        if (stack.last().screen != TvScreen.Player || video.cid <= 0L) return
+        checkpointPlayback(snapshot)
+        snapshot.info?.let { relatedQueueHistory.add(it.bvid) }
+        if (relatedQueueHistory.size > 100) relatedQueueHistory.remove(relatedQueueHistory.first())
+        // Keep Back pointing to the original detail or feed, even after a long queue.
+        stack.removeAt(stack.lastIndex)
+        navigate(TvRoute(TvScreen.Player, video.bvid, video.aid, cid = video.cid,
+            label = video.title, speed = snapshot.speed))
+    }
+
     fun play(cid: Long, fromStart: Boolean = false) {
         val info = mutableState.value.detail ?: return
         navigate(TvRoute(TvScreen.Player, info.bvid, info.aid, cid = cid, label = info.title,
