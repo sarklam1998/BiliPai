@@ -1,6 +1,7 @@
 package com.android.bilipai.tv
 
 import android.content.Context
+import androidx.core.content.pm.PackageInfoCompat
 import com.android.purebilibili.core.network.NetworkModule
 import com.android.purebilibili.data.repository.ReleaseVersionPolicy
 import kotlinx.coroutines.CancellationException
@@ -21,9 +22,15 @@ internal fun matchingTvRelease(metadata: JsonObject, assetNames: Set<String>, pa
     }
 }
 
+// Keep the release asset list APK-only. The CI workflow embeds the AGP metadata in the notes.
+internal fun tvReleaseMetadata(body: String): JsonObject? {
+    val json = body.substringAfterLast("<!-- tv-build ", "").substringBefore(" -->", "")
+    return runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull()
+}
+
 object TvUpdateRepository {
-    const val feedbackUrl = "https://github.com/jay3-yy/BiliPai/issues/new"
-    private const val releases = "https://api.github.com/repos/jay3-yy/BiliPai/releases?per_page=20"
+    const val feedbackUrl = "https://github.com/sarklam1998/BiliPai/issues/new"
+    private const val releases = "https://api.github.com/repos/sarklam1998/BiliPai/releases?per_page=20"
     private fun read(context: Context, url: String): String {
         require(url.startsWith("https://api.github.com/") || url.startsWith("https://github.com/")) { context.getString(R.string.tv_update_invalid_url) }
         return NetworkModule.okHttpClient.newCall(Request.Builder().url(url).header("Accept", "application/vnd.github+json").build())
@@ -37,13 +44,12 @@ object TvUpdateRepository {
                 val release = element.jsonObject
                 if (release["draft"]?.jsonPrimitive?.booleanOrNull == true) return@mapNotNull null
                 val assets = release["assets"]?.jsonArray.orEmpty().map { it.jsonObject }
-                val metadataAsset = assets.firstOrNull { it["name"]?.jsonPrimitive?.content == "tv-build-metadata.json" }
+                val metadata = tvReleaseMetadata(release["body"]?.jsonPrimitive?.content.orEmpty())
                     ?: return@mapNotNull null
-                val metadata = Json.parseToJsonElement(read(context, metadataAsset["browser_download_url"]!!.jsonPrimitive.content)).jsonObject
-                if (!matchingTvRelease(metadata, assets.map { it["name"]!!.jsonPrimitive.content }.toSet(), context.packageName, local.longVersionCode)) return@mapNotNull null
+                if (!matchingTvRelease(metadata, assets.map { it["name"]!!.jsonPrimitive.content }.toSet(), context.packageName, PackageInfoCompat.getLongVersionCode(local))) return@mapNotNull null
                 val version = metadata["versionName"]?.jsonPrimitive?.content.orEmpty()
                 if (!ReleaseVersionPolicy.isRemoteNewer(local.versionName.orEmpty(), version)) return@mapNotNull null
-                val page = release["html_url"]?.jsonPrimitive?.content?.takeIf { it.startsWith("https://github.com/jay3-yy/BiliPai/releases/") }
+                val page = release["html_url"]?.jsonPrimitive?.content?.takeIf { it.startsWith("https://github.com/sarklam1998/BiliPai/releases/") }
                     ?: return@mapNotNull null
                 Triple(metadata["versionCode"]!!.jsonPrimitive.long, version, page)
             }
