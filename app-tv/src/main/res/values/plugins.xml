@@ -1,0 +1,21 @@
+<resources>
+    <string name="tv_plugins">插件中心</string>
+    <string name="tv_plugin_video">视频过滤</string>
+    <string name="tv_plugin_danmaku">弹幕过滤</string>
+    <string name="tv_plugin_sponsor">空降助手</string>
+    <string name="tv_plugin_error">插件配置读写失败，请重试</string>
+    <string name="tv_plugin_hint">关闭过滤插件会保留规则。开启空降助手后会向社区服务器查询片段。</string>
+    <string name="tv_sponsor_auto">自动跳过</string>
+    <string name="tv_sponsor_ask">提示跳过</string>
+    <string name="tv_sponsor_categories">选择空降类别 · %1$d 项</string>
+    <string name="tv_sponsor_hint">彩色区段对应所选类别。提示模式下，播放时按确认跳过，按返回忽略。</string>
+    <string name="tv_sponsor_prompt">%1$s  ·  确认跳过  /  返回忽略</string>
+    <string name="tv_sponsor_skipped">已跳过%1$s</string>
+    <string name="tv_sponsor_failed">空降片段暂不可用，继续播放</string>
+    <string name="tv_filter_mids">屏蔽 UP 主 UID</string>
+    <string name="tv_lan">手机扫码管理过滤规则</string>
+    <string name="tv_lan_hint">请在可信的同一局域网内扫码。仅分享过滤规则，使用明文 HTTP，退出或 5 分钟后关闭。</string>
+    <string name="tv_lan_unavailable">无法启动管理页，请连接局域网并允许本地网络访问</string>
+    <string name="tv_lan_saved">手机提交的过滤规则已保存</string>
+    <string name="tv_lan_expired">管理已结束，请重新打开</string>
+</resources>

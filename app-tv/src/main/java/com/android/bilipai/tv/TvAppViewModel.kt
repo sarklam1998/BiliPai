@@ -132,6 +132,7 @@ data class TvUiState(
     val query: String = "", val searchHistory: List<String> = emptyList(), val trending: List<String> = emptyList(),
     val suggest: List<String> = emptyList(),
     val regions: List<Int> = com.android.bilipai.tv.ui.regionLabels.keys.toList(),
+    val plugins: TvPluginState = TvPluginState(),
     val filters: TvContentFilters = TvContentFilters(),
     val playback: TvPlaybackOptions = TvPlaybackOptions(),
     val quality: Int = 64, val autoContinue: Boolean = false, val privacyMode: Boolean = false,
@@ -149,6 +150,9 @@ data class TvUiState(
     val appLanguage: String = "",
     val comments: TvCommentsState = TvCommentsState(),
 )
+
+internal fun TvUiState.filterVideos(videos: List<VideoItem>) =
+    if (plugins.videoFilter) filters.filterFeed(videos) else videos
 
 fun VideoItem.tvId(): String = bvid.takeIf { it.isNotBlank() } ?: "aid:${aid.takeIf { it > 0 } ?: id}"
 
@@ -190,11 +194,23 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     private var pendingOwner: Long? = savedState["pendingOwner"]
 
 
+    private val plugins = TvPlugins(getApplication(), { feedback(str(R.string.tv_plugin_error)) }) { snapshot ->
+        if (snapshot.videoFilter != state.value.plugins.videoFilter) {
+            filteredFeeds.forEach { catalogs.remove(TvRoute(it).key) }
+        }
+        mutableState.update { it.copy(plugins = snapshot) }
+    }
+
+    fun togglePlugin(id: String) { viewModelScope.launch { plugins.toggle(id) } }
+    fun editSponsor(category: String?) { viewModelScope.launch { plugins.editSponsor(category) } }
+
     fun start() {
         if (started) return
         started = true
         viewModelScope.launch {
+            val loadPlugins = launch { plugins.load() }
             withContext(Dispatchers.IO) { TokenManager.awaitRestore() }
+            loadPlugins.join()
             refreshAccount().join()
             refreshContinueWatching()
             loadRoute()
@@ -256,7 +272,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
 
     suspend fun nextRelated(bvid: String): VideoItem? {
         val videos = VideoCatalogRepository.getRelatedVideos(bvid).map { it.toVideoItem() }
-        return state.value.filters.filterFeed(videos).firstOrNull {
+        return state.value.filterVideos(videos).firstOrNull {
             it.bvid.isNotBlank() && it.bvid != bvid && it.bvid !in relatedQueueHistory && it.cid > 0
         }
     }
@@ -606,7 +622,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 }
                 if (ticket != revision) return@launch
                 val valid = items.filter { it.bvid.isNotBlank() || it.aid > 0 }
-                val validItems = if (route.screen in filteredFeeds) mutableState.value.filters.filterFeed(valid) else valid
+                val validItems = if (route.screen in filteredFeeds) mutableState.value.filterVideos(valid) else valid
                 val base = if (reset) emptyList() else previous.items
                 val merged = (base + validItems).distinctBy { it.tvId() }
                 // A short or duplicate recommendation page must not start an infinite fetch loop.

@@ -504,6 +504,7 @@ private fun TvSettingsPanel(title: String, content: @Composable androidx.compose
 internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQuality: (Int) -> Unit,
     onAutoContinue: () -> Unit, onDanmaku: () -> Unit, onPrivacy: () -> Unit, onClearSearchHistory: () -> Unit, onReduceMotion: () -> Unit = {}, onSimpleEffects: () -> Unit = {}, onDensity: (Float) -> Unit = {}, onDynamicColor: () -> Unit = {}, onLanguage: (String) -> Unit = {},
     onFilters: (com.android.bilipai.tv.TvContentFilters) -> Unit,
+    onPlugin: (String) -> Unit, onSponsor: (String?) -> Unit,
     onClearImages: () -> Unit, onClearLocal: () -> Unit,
     onPlayback: (TvPlaybackOptions) -> Unit, onRegions: (List<Int>) -> Unit) {
     var filterEditor by remember { mutableStateOf<Int?>(null) }
@@ -575,10 +576,14 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
             Text(stringResource(R.string.tv_settings_visual_hint), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.secondary)
         }
+        TvSettingsPanel(stringResource(R.string.tv_plugins)) {
+            TvPluginCenter(state.plugins, onPlugin, onSponsor)
+        }
         TvSettingsPanel(stringResource(R.string.tv_filter_settings)) {
             val filters = state.filters
             val fields = mapOf(R.string.tv_filter_titles to filters.titles,
-                R.string.tv_filter_creators to filters.creators, R.string.tv_filter_danmaku to filters.danmaku)
+                R.string.tv_filter_creators to filters.creators, R.string.tv_filter_mids to filters.mids,
+                R.string.tv_filter_danmaku to filters.danmaku)
             fields.forEach { (id, value) ->
                 TvAppButton({ filterEditor = id }, rowModifier) {
                     Text(stringResource(id) + if (value.isBlank()) "" else " · $value",
@@ -590,6 +595,7 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
                     onFilters(when (id) {
                         R.string.tv_filter_titles -> filters.copy(titles = value)
                         R.string.tv_filter_creators -> filters.copy(creators = value)
+                        R.string.tv_filter_mids -> filters.copy(mids = value)
                         else -> filters.copy(danmaku = value)
                     })
                 }, { filterEditor = null })

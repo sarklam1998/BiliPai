@@ -8,12 +8,14 @@ data class TvContentFilters(
     val titles: String = "",
     val creators: String = "",
     val danmaku: String = "",
+    val mids: String = "",
 ) {
     fun filterFeed(items: List<VideoItem>): List<VideoItem> {
-        if (titles.isBlank() && creators.isBlank()) return items
+        if (titles.isBlank() && creators.isBlank() && mids.isBlank()) return items
         val titleBlocked = keywordMatcher(titles)
         val creatorBlocked = keywordMatcher(creators)
-        return items.filterNot { titleBlocked(it.title) || creatorBlocked(it.owner.name) }
+        val blockedIds = mids.split(',', '，').mapNotNull { it.trim().toLongOrNull()?.takeIf { id -> id > 0 } }.toSet()
+        return items.filterNot { titleBlocked(it.title) || creatorBlocked(it.owner.name) || it.owner.mid in blockedIds }
     }
 }
 

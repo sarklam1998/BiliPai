@@ -1,0 +1,21 @@
+<resources>
+    <string name="tv_plugins">Plugin center</string>
+    <string name="tv_plugin_video">Video filter</string>
+    <string name="tv_plugin_danmaku">Danmaku filter</string>
+    <string name="tv_plugin_sponsor">SponsorBlock</string>
+    <string name="tv_plugin_error">Could not load or save plugin settings. Try again.</string>
+    <string name="tv_plugin_hint">Disabling filters keeps your rules. SponsorBlock queries community servers when enabled.</string>
+    <string name="tv_sponsor_auto">Skip automatically</string>
+    <string name="tv_sponsor_ask">Ask before skipping</string>
+    <string name="tv_sponsor_categories">Select categories · %1$d selected</string>
+    <string name="tv_sponsor_hint">Colored markers show selected categories. In prompt mode, press OK to skip or Back to dismiss.</string>
+    <string name="tv_sponsor_prompt">%1$s  ·  OK to skip  /  Back to dismiss</string>
+    <string name="tv_sponsor_skipped">Skipped %1$s</string>
+    <string name="tv_sponsor_failed">SponsorBlock unavailable. Continuing playback.</string>
+    <string name="tv_filter_mids">Blocked creator IDs</string>
+    <string name="tv_lan">Manage filters by phone</string>
+    <string name="tv_lan_hint">Scan on the same trusted network. Only filter rules are shared over HTTP. Closes on exit or after 5 minutes.</string>
+    <string name="tv_lan_unavailable">Could not start. Connect to Wi-Fi or Ethernet and allow local network access.</string>
+    <string name="tv_lan_saved">Saved filter rules from phone</string>
+    <string name="tv_lan_expired">Session ended. Reopen to start again.</string>
+</resources>

@@ -1,0 +1,21 @@
+<resources>
+    <string name="tv_plugins">外掛中心</string>
+    <string name="tv_plugin_video">影片過濾</string>
+    <string name="tv_plugin_danmaku">彈幕過濾</string>
+    <string name="tv_plugin_sponsor">空降助手</string>
+    <string name="tv_plugin_error">外掛設定讀寫失敗，請重試</string>
+    <string name="tv_plugin_hint">關閉過濾外掛會保留規則。開啟空降助手後會向社群伺服器查詢片段。</string>
+    <string name="tv_sponsor_auto">自動跳過</string>
+    <string name="tv_sponsor_ask">提示跳過</string>
+    <string name="tv_sponsor_categories">選擇空降類別 · %1$d 項</string>
+    <string name="tv_sponsor_hint">彩色區段對應所選類別。提示模式下，播放時按確認跳過，按返回忽略。</string>
+    <string name="tv_sponsor_prompt">%1$s  ·  確認跳過  /  返回忽略</string>
+    <string name="tv_sponsor_skipped">已跳過%1$s</string>
+    <string name="tv_sponsor_failed">空降片段暫時無法使用，繼續播放</string>
+    <string name="tv_filter_mids">封鎖 UP 主 UID</string>
+    <string name="tv_lan">手機掃碼管理過濾規則</string>
+    <string name="tv_lan_hint">請在可信的同一區域網路內掃碼。僅分享過濾規則，使用明文 HTTP，退出或 5 分鐘後關閉。</string>
+    <string name="tv_lan_unavailable">無法啟動管理頁，請連線至區域網路並允許本機網路存取</string>
+    <string name="tv_lan_saved">手機提交的過濾規則已儲存</string>
+    <string name="tv_lan_expired">管理已結束，請重新開啟</string>
+</resources>

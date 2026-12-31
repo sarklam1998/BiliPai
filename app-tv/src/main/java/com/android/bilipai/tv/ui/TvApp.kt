@@ -106,7 +106,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
             Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                 key(state.route.key) { TvPlayerRoute(state.route, state.quality, state.autoContinue, state.danmakuEnabled,
                     nextRelated = viewModel::nextRelated, onPlayRelated = viewModel::playRelated,
-                    blockedDanmaku = state.filters.danmaku, playback = state.playback, onToggleDanmaku = viewModel::toggleDanmaku,
+                    blockedDanmaku = if (state.plugins.danmakuFilter) state.filters.danmaku else "", playback = state.playback, onToggleDanmaku = viewModel::toggleDanmaku,
                     danmakuSettings = state.danmakuSettings, onUpdateDanmakuSettings = viewModel::updateDanmakuSettings,
                     onCheckpoint = viewModel::checkpointPlayback, onBack = viewModel::finishPlayback, onLogin = { viewModel.requestLogin("player", it) }) }
             }
@@ -203,7 +203,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                         TvSettingsContent(pageState, contentFocus, viewModel::updateQuality,
                             viewModel::toggleAutoContinue, viewModel::toggleDanmaku, viewModel::togglePrivacy, viewModel::clearSearchHistory,
                             viewModel::toggleReduceMotion, viewModel::toggleSimpleEffects,
-                            onFilters = viewModel::updateFilters,
+                            onFilters = viewModel::updateFilters, onPlugin = viewModel::togglePlugin, onSponsor = viewModel::editSponsor,
                             onClearImages = viewModel::clearImages, onClearLocal = viewModel::clearLocalProgress,
                             onPlayback = viewModel::updatePlayback, onRegions = viewModel::updateRegions,
                             onDensity = viewModel::updateGridDensity, onDynamicColor = viewModel::toggleDynamicColor,
