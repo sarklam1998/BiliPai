@@ -17,8 +17,8 @@ android {
             ndk { abiFilters += "arm64-v8a" }
         }
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.2.0-beta.2"
+        versionCode = 5
+        versionName = "0.2.0-beta.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }

@@ -55,7 +55,8 @@ jobs:
             --out BiliPai-TV-arm64-v8a.apk "$apk"
           bash scripts/release_smoke_gate.sh BiliPai-TV-arm64-v8a.apk
           metadata=app-tv/build/outputs/apk/release/output-metadata.json
-          echo "build=$(jq -c '{appId:.applicationId,versionName:.elements[0].versionName,versionCode:.elements[0].versionCode,artifacts:[{name:"BiliPai-TV-arm64-v8a.apk"}]}' "$metadata")" >> "$GITHUB_OUTPUT"
+          digest=$(sha256sum BiliPai-TV-arm64-v8a.apk | cut -d' ' -f1)
+          echo "build=$(jq -c --arg digest "$digest" '{appId:.applicationId,versionName:.elements[0].versionName,versionCode:.elements[0].versionCode,artifacts:[{name:"BiliPai-TV-arm64-v8a.apk",sha256:$digest}]}' "$metadata")" >> "$GITHUB_OUTPUT"
         id: signing
       - name: Upload TV APK
         uses: actions/upload-artifact@v4

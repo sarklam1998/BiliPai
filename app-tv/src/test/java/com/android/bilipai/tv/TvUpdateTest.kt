@@ -1,18 +1,63 @@
 package com.android.bilipai.tv
 
+import kotlinx.serialization.json.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class TvUpdateTest {
-    @Test fun `release must offer a newer build of this package and the actual asset`() {
-        val name = "BiliPai-TV-arm64-v8a.apk"
-        val body = """<!-- tv-build {"appId":"com.android.bilipai.tv","versionCode":5,"versionName":"0.3.0","artifacts":[{"name":"$name"}]} -->"""
-        val metadata = requireNotNull(tvReleaseMetadata(body))
-        assertTrue(matchingTvRelease(metadata, setOf(name), "com.android.bilipai.tv", 4))
-        assertFalse(matchingTvRelease(metadata, setOf(name), "com.android.bilipai.tv", 5))
-        assertFalse(matchingTvRelease(metadata, setOf(name), "com.android.bilipai", 4))
-        assertFalse(matchingTvRelease(metadata, emptySet(), "com.android.bilipai.tv", 4))
+    private val hash = "a".repeat(64)
+    private fun entry(
+        version: String = "0.2.0-beta.4", code: Long = 6, name: String = TV_APK,
+        appId: String = TV_APP_ID, tag: String = "tv-v$version", draft: Boolean = false,
+        size: Long = 2048, sha: String = hash,
+    ) = buildJsonObject {
+        put("body", """Notes
+<!-- tv-build {"appId":"$appId","versionCode":$code,"versionName":"$version","artifacts":[{"name":"$name","sha256":"$hash"}]} -->""")
+        put("draft", draft)
+        put("tag_name", tag)
+        putJsonArray("assets") {
+            addJsonObject {
+                put("name", name)
+                put("size", size)
+                put("digest", "sha256:$sha")
+                put("browser_download_url", "https://untrusted.example/test.apk")
+            }
+        }
+    }
+
+    private fun check(vararg entries: JsonObject) =
+        latestTvRelease(JsonArray(entries.toList()).toString(), "0.2.0-beta.3", 5)
+
+    @Test fun `beta numbers compare numerically and stable outranks beta`() {
+        val beta10 = requireNotNull(check(entry("0.2.0-beta.10", 12)))
+        assertTrue(beta10.newerThan("0.2.0-beta.9", 11))
+        assertFalse(beta10.newerThan("0.2.0-rc.1", 6))
+        assertFalse(beta10.newerThan("0.2.0", 6))
+        assertTrue(beta10.copy(version = "0.2.0").newerThan("0.2.0-beta.10", 11))
+        assertTrue(beta10.copy(version = "0.3.0-beta.1").newerThan("0.2.0", 10))
+        assertNull(check(entry("0.2.0-beta.2", 7), entry("0.2.0-beta.3", 7), entry("0.2.0", 5)))
+    }
+
+    @Test fun `only a published valid TV build with the expected asset is eligible`() {
+        assertNull(check(entry(appId = "com.android.bilipai"), entry(name = "phone.apk"), entry(draft = true)))
+        assertNull(check(entry(tag = "../bad"), entry(version = "0.2.0-beta.??"), entry(size = TV_MAX_APK + 1)))
+        assertNull(check(entry(sha = "b".repeat(64)), JsonObject(emptyMap())))
         assertNull(tvReleaseMetadata("<!-- tv-build invalid -->"))
-        assertNull(tvReleaseMetadata("release without metadata"))
+        assertNull(tvReleaseMetadata("unrelated release"))
+        assertEquals(8L, check(entry(code = 8), entry(code = 6))?.code)
+        assertNull(check())
+    }
+
+    @Test fun `both requests stay on the selected source and pinned repository`() {
+        assertEquals(TvUpdateSource.Direct, TvUpdateSource.saved(null))
+        assertEquals(TvUpdateSource.Direct, TvUpdateSource.saved("untrusted.example"))
+        val release = requireNotNull(check(entry()))
+        for (source in TvUpdateSource.entries) {
+            val prefix = if (source == TvUpdateSource.Direct) "" else "https://${source.host}/"
+            assertEquals(prefix + "https://api.github.com/repos/$TV_REPO/releases?per_page=20", source.releasesUrl)
+            assertEquals(prefix + "https://github.com/$TV_REPO/releases/download/tv-v0.2.0-beta.4/$TV_APK",
+                source.downloadUrl(release.tag))
+            assertThrows(IllegalArgumentException::class.java) { source.downloadUrl("../../test") }
+        }
     }
 }

@@ -6,6 +6,9 @@ import kotlinx.serialization.json.Json
 
 class TvPreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("tv_preferences", Context.MODE_PRIVATE)
+    var updateSource: TvUpdateSource
+        get() = TvUpdateSource.saved(prefs.getString("update_source", null))
+        set(value) { prefs.edit().putString("update_source", value.host).apply() }
     var reduceMotion: Boolean
         get() = prefs.getBoolean("reduce_motion", false)
         set(value) { prefs.edit().putBoolean("reduce_motion", value).apply() }

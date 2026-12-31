@@ -22,12 +22,6 @@ internal fun matchingTvRelease(metadata: JsonObject, assetNames: Set<String>, pa
     }
 }
 
-// Keep the release asset list APK-only. The CI workflow embeds the AGP metadata in the notes.
-internal fun tvReleaseMetadata(body: String): JsonObject? {
-    val json = body.substringAfterLast("<!-- tv-build ", "").substringBefore(" -->", "")
-    return runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull()
-}
-
 object TvUpdateRepository {
     const val feedbackUrl = "https://github.com/sarklam1998/BiliPai/issues/new"
     private const val releases = "https://api.github.com/repos/sarklam1998/BiliPai/releases?per_page=20"
