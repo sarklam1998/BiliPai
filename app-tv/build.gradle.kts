@@ -13,6 +13,9 @@ android {
     defaultConfig {
         applicationId = "com.android.bilipai.tv"
         minSdk = 26
+        if (providers.gradleProperty("tvArm64Only").orNull == "true") {
+            ndk { abiFilters += "arm64-v8a" }
+        }
         targetSdk = 37
         versionCode = 3
         versionName = "0.2.0-beta.1"
