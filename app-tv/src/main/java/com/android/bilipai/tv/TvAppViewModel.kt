@@ -185,7 +185,10 @@ internal fun TvUiState.videoRoute(video: VideoItem): TvRoute {
     val recent = continuing.firstOrNull {
         if (video.bvid.isNotBlank()) it.bvid == video.bvid else aid > 0 && it.aid == aid
     }
-    return TvRoute(TvScreen.Detail, video.bvid, aid, cid = recent?.cid?.takeIf { it > 0L } ?: video.cid)
+    val cid = recent?.cid?.takeIf { it > 0L } ?: video.cid
+    return if (playback.autoPlay) TvRoute(TvScreen.Player, video.bvid, aid, cid = cid,
+        label = video.title, speed = playback.speed)
+    else TvRoute(TvScreen.Detail, video.bvid, aid, cid = cid)
 }
 
 class TvAppViewModel(application: Application, private val savedState: SavedStateHandle) : AndroidViewModel(application) {
@@ -313,12 +316,27 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     }
 
     fun openVideo(video: VideoItem) = navigate(state.value.videoRoute(video))
-    /** Resume directly when the selected item includes a CID. */
-    fun playItem(video: VideoItem) {
-        val cid = video.cid.takeIf { it > 0 } ?: return openVideo(video)
-        navigate(TvRoute(TvScreen.Player, video.bvid,
-            video.aid.takeIf { it > 0 } ?: video.id, cid = cid, label = video.title, speed = state.value.playback.speed))
+
+    /** Replace direct playback with its details so Back goes straight to the originating list. */
+    fun showPlaybackDetail(snapshot: SharedPlaybackState) {
+        val route = state.value.route
+        if (route.screen != TvScreen.Player) return
+        checkpointPlayback(snapshot)
+        val info = snapshot.info
+        val bvid = info?.bvid ?: route.bvid
+        val aid = info?.aid ?: route.aid
+        val previous = stack.getOrNull(stack.lastIndex - 1)
+        if (previous?.screen == TvScreen.Detail && (if (bvid.isNotBlank()) previous.bvid == bvid
+            else aid > 0 && previous.aid == aid)) {
+            back()
+            return
+        }
+        val detail = TvRoute(TvScreen.Detail, bvid, aid, cid = info?.cid ?: route.cid)
+        if (info != null) details[detail.key] = info
+        stack.removeAt(stack.lastIndex)
+        navigate(detail)
     }
+
     private val relatedQueueHistory = linkedSetOf<String>()
 
     suspend fun nextRelated(bvid: String): VideoItem? {

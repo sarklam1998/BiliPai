@@ -209,6 +209,9 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
                 val options = state.playback
                 val codecs = listOf("" to stringResource(R.string.tv_quality_auto)) +
                     TvPlaybackOptions.codecs.map { it.codecs to it.description }
+                TvSetting(R.string.tv_auto_play, hint = R.string.tv_auto_play_hint, checked = options.autoPlay) {
+                    onPlayback(options.copy(autoPlay = !options.autoPlay))
+                }
                 TvSetting(R.string.tv_settings_default_quality_label, hint = R.string.tv_settings_quality_hint,
                     value = VideoQuality.fromCode(state.quality)?.tvLocalizedLabel() ?: state.quality.toString()) { chooseQuality = true }
                 TvSetting(R.string.tv_codec, hint = R.string.tv_setting_codec_hint, value = codecs.toMap()[options.codec]) {

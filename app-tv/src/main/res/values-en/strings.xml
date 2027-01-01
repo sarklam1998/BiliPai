@@ -224,7 +224,6 @@
     <string name="tv_player_failed">Playback failed</string>
     <string name="tv_action_rescan_login">Sign in again with QR</string>
     <string name="tv_action_retry_480p">Retry in 480P</string>
-    <string name="tv_action_back_detail">Back to details</string>
     <string name="tv_subtitle_error_video_ok_format">%1$s · Video remains playable</string>
     <string name="tv_action_replay">Replay</string>
     <string name="tv_action_pause">Pause</string>

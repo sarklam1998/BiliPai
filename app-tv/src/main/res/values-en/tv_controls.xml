@@ -6,6 +6,9 @@
     <string name="tv_category_storage">Storage</string>
     <string name="tv_category_info">Information</string>
     <string name="tv_category_about">About</string>
+    <string name="tv_auto_play">Autoplay</string>
+    <string name="tv_auto_play_hint">Play a selected video immediately. Turn off to open details first.</string>
+    <string name="tv_video_details">Video details</string>
     <string name="tv_setting_auto">Play next part</string>
     <string name="tv_setting_dm">Danmaku</string>
     <string name="tv_setting_blur">Blur</string>

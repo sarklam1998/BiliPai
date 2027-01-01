@@ -28,6 +28,19 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.tv.material3.Icon
@@ -93,6 +106,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     sponsorOptions: com.android.bilipai.tv.TvSponsorOptions? = null,
     blockedDanmaku: String, playback: TvPlaybackOptions, onPlayback: (TvPlaybackOptions) -> Unit, onToggleDanmaku: () -> Unit,
     danmakuSettings: TvDanmakuSettings = TvDanmakuSettings(), onUpdateDanmakuSettings: (TvDanmakuSettings) -> Unit = {},
+    onDetail: (SharedPlaybackState) -> Unit,
     onCheckpoint: (SharedPlaybackState) -> Unit, onBack: (SharedPlaybackState) -> Unit, onLogin: (SharedPlaybackState) -> Unit = {}) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -273,6 +287,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
 
     val sponsor = rememberTvSponsor(sponsorOptions, state, session, activeCid, dialog != null || pendingSeek != null)
     val skipPrompt = sponsor.prompt?.takeIf { !controls }
+    fun showDetail() { session.pause(); session.tick(); onDetail(session.state.value) }
     fun leavePlayer() { session.pause(); session.tick(); onBack(session.state.value) }
     fun interact() { lastInteraction = android.os.SystemClock.elapsedRealtime() }
     fun closePanel() { interact(); dialog = null }
@@ -455,7 +470,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     TvAppButton(onClick = { startPosition = state.positionMs.takeIf { state.durationMs > 0 }; retry++ }, modifier = Modifier.focusRequester(retryFocus)) { Text(stringResource(R.string.tv_action_retry)) }
                     TvAppButton(onClick = { startPosition = state.positionMs.takeIf { state.durationMs > 0 }; quality = 32; retry++ }) { Text(stringResource(R.string.tv_action_retry_480p)) }
-                    TvAppButton(onClick = { leavePlayer() }) { Text(stringResource(R.string.tv_action_back_detail)) }
+                    TvAppButton(onClick = ::showDetail) { Text(stringResource(R.string.tv_video_details)) }
                 }
             }
         }
@@ -482,42 +497,43 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                         .onFocusChanged { seekFocused = it.isFocused },
                 )
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup().padding(6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TvAppButton(onClick = {
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val action = stringResource(when {
+                        state.status == PlaybackStatus.Ended -> R.string.tv_action_replay
+                        state.playing -> R.string.tv_action_pause
+                        else -> R.string.tv_action_play
+                    })
+                    PlaybackAction(action, Modifier.focusRequester(playFocus).testTag("tv-play-pause"),
+                        icon = if (state.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, iconOnly = true) {
                         interact()
                         if (state.status == PlaybackStatus.Ended) session.replay() else session.togglePlayPause()
-                    }, modifier = Modifier.focusRequester(playFocus).testTag("tv-play-pause")) {
-                        Icon(if (state.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null)
-                        Text(stringResource(when {
-                            state.status == PlaybackStatus.Ended -> R.string.tv_action_replay
-                            state.playing -> R.string.tv_action_pause
-                            else -> R.string.tv_action_play
-                        }))
                     }
                     sponsor.prompt?.let { segment ->
-                        TvAppButton({ sponsor.skip(); playFocus.requestFocus() }) {
-                            Text(stringResource(R.string.tv_sponsor_button, segment.categoryName))
+                        PlaybackAction(stringResource(R.string.tv_sponsor_button, segment.categoryName)) {
+                            sponsor.skip()
+                            playFocus.requestFocus()
                         }
                     }
-                    if (pages.size > 1) TvAppButton({ openPanel(PlayerDialog.Episodes, episodesFocus) },
-                        Modifier.focusRequester(episodesFocus).testTag("tv-player-episodes")) {
-                        Text(stringResource(R.string.tv_section_episodes))
+                    if (pages.size > 1) PlaybackAction(stringResource(R.string.tv_section_episodes),
+                        Modifier.focusRequester(episodesFocus).testTag("tv-player-episodes"), Icons.AutoMirrored.Filled.PlaylistPlay) {
+                        openPanel(PlayerDialog.Episodes, episodesFocus)
                     }
-                    TvAppButton({ openPanel(PlayerDialog.Quality, qualityFocus) },
-                        Modifier.focusRequester(qualityFocus).testTag("tv-player-quality"), enabled = state.qualities.isNotEmpty()) {
-                        Text(stringResource(R.string.tv_quality_button_format,
-                            state.qualities.firstOrNull { it.first == state.actualQuality }?.second ?: stringResource(R.string.tv_quality_auto)))
+                    PlaybackAction(stringResource(R.string.tv_video_details), Modifier.testTag("tv-player-detail"),
+                        Icons.Outlined.Info, onClick = ::showDetail)
+                    val qualityLabel = state.qualities.firstOrNull { it.first == state.actualQuality }?.second
+                        ?: stringResource(R.string.tv_quality_auto)
+                    PlaybackAction(qualityLabel, Modifier.focusRequester(qualityFocus).testTag("tv-player-quality"),
+                        description = stringResource(R.string.tv_quality_button_format, qualityLabel),
+                        enabled = state.qualities.isNotEmpty()) { openPanel(PlayerDialog.Quality, qualityFocus) }
+                    PlaybackAction("${state.speed}×", Modifier.focusRequester(speedFocus).testTag("tv-player-speed"),
+                        description = stringResource(R.string.tv_speed_button_format, state.speed.toString())) {
+                        openPanel(PlayerDialog.Speed, speedFocus)
                     }
-                    TvAppButton({ openPanel(PlayerDialog.Speed, speedFocus) },
-                        Modifier.focusRequester(speedFocus).testTag("tv-player-speed")) {
-                        Text(stringResource(R.string.tv_speed_button_format, session.player.playbackParameters.speed.toString()))
-                    }
-                    TvAppButton({ openPanel(PlayerDialog.Danmaku, danmakuFocus) }, Modifier.focusRequester(danmakuFocus)) {
-                        Text(stringResource(R.string.tv_danmaku_settings_title))
-                    }
-                    TvAppButton({ openPanel(PlayerDialog.Settings, settingsFocus) },
-                        Modifier.focusRequester(settingsFocus).testTag("tv-player-settings")) {
-                        Text(stringResource(R.string.tv_player_settings))
+                    PlaybackAction(stringResource(R.string.tv_setting_dm), Modifier.focusRequester(danmakuFocus),
+                        icon = Icons.Filled.ChatBubble) { openPanel(PlayerDialog.Danmaku, danmakuFocus) }
+                    PlaybackAction(stringResource(R.string.tv_player_settings),
+                        Modifier.focusRequester(settingsFocus).testTag("tv-player-settings"), Icons.Outlined.Settings) {
+                        openPanel(PlayerDialog.Settings, settingsFocus)
                     }
                 }
             }
@@ -605,9 +621,30 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                     toggle(R.string.tv_menu_mini, playback.miniProgress) { onPlayback(playback.copy(miniProgress = it)) },
                     toggle(R.string.tv_menu_clock, playback.clock) { onPlayback(playback.copy(clock = it)) },
                     toggle(R.string.tv_menu_related, playback.autoRelated) { onPlayback(playback.copy(autoRelated = it)) },
-                    TvMenuEntry(R.string.tv_action_back_detail, listOf(stringResource(R.string.tv_action_back_detail)), 0) { leavePlayer() },
+                    TvMenuEntry(R.string.tv_video_details, listOf(stringResource(R.string.tv_video_details)), 0) { showDetail() },
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PlaybackAction(
+    label: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    iconOnly: Boolean = false,
+    description: String = label,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Button(onClick, modifier.height(46.dp).semantics { contentDescription = description }, enabled = enabled,
+        shape = ButtonDefaults.shape(shape = RoundedCornerShape(10.dp)),
+        colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White,
+            focusedContainerColor = MaterialTheme.colorScheme.primary, focusedContentColor = MaterialTheme.colorScheme.onPrimary),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+        icon?.let { Icon(it, null, Modifier.size(if (iconOnly) 30.dp else 23.dp)) }
+        if (!iconOnly) Text(label, Modifier.padding(start = if (icon == null) 0.dp else 7.dp).widthIn(max = 176.dp),
+            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

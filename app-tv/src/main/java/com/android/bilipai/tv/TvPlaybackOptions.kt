@@ -11,6 +11,7 @@ data class TvPlaybackOptions(
     val miniProgress: Boolean = false,
     val clock: Boolean = false,
     val autoRelated: Boolean = false,
+    val autoPlay: Boolean = true,
     val showControls: Boolean = false,
     val dmTypes: Int = 7,
     val dmWeight: Int = 0,

@@ -224,7 +224,6 @@
     <string name="tv_player_failed">播放失败</string>
     <string name="tv_action_rescan_login">重新扫码登录</string>
     <string name="tv_action_retry_480p">以 480P 重试</string>
-    <string name="tv_action_back_detail">返回详情</string>
     <string name="tv_subtitle_error_video_ok_format">%1$s · 视频可继续观看</string>
     <string name="tv_action_replay">重新播放</string>
     <string name="tv_action_pause">暂停</string>

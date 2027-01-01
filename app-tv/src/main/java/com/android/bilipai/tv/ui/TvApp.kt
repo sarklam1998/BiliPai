@@ -6,11 +6,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.Tab
 import com.android.bilipai.tv.R
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.widthIn
 import com.android.purebilibili.core.ui.motion.AppMotionEasing
@@ -49,7 +45,6 @@ import com.android.bilipai.tv.TV_POPULAR
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -95,27 +90,14 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
     val routeStateHolder = rememberSaveableStateHolder()
     LaunchedEffect(viewModel) { viewModel.start() }
     if (state.route.screen == TvScreen.Player) {
-        // 播放器进入：官方推荐的内容过渡（淡入 + 轻微放大），返回详情为立即切换。
-        val reduce = LocalTvReduceMotion.current
-        val enter = remember { MutableTransitionState(false).apply { targetState = true } }
-        AnimatedVisibility(
-            enter,
-            enter = fadeIn(tween(if (reduce) 0 else TvMotion.pageMs, easing = AppMotionEasing.Continuity)) +
-                scaleIn(
-                    initialScale = 0.98f,
-                    animationSpec = tween(if (reduce) 0 else TvMotion.pageMs, easing = AppMotionEasing.Continuity),
-                    transformOrigin = TransformOrigin.Center,
-                ),
-        ) {
-            Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-                key(state.route.key) { TvPlayerRoute(state.route, state.quality, state.autoContinue, state.danmakuEnabled,
-                    loader = viewModel.playbackLoader, toggleAutoContinue = viewModel::toggleAutoContinue, privacyMode = state.privacyMode, enteredMs = viewModel.playerEntryMs,
-                    nextRelated = viewModel::nextRelated, onPlayRelated = viewModel::playRelated,
-                    sponsorOptions = state.plugins.activeSponsor,
-                    blockedDanmaku = if (state.plugins.danmakuFilter) state.filters.danmaku else "", playback = state.playback, onPlayback = viewModel::updatePlayback, onToggleDanmaku = viewModel::toggleDanmaku,
-                    danmakuSettings = state.danmakuSettings, onUpdateDanmakuSettings = viewModel::updateDanmakuSettings,
-                    onCheckpoint = viewModel::checkpointPlayback, onBack = viewModel::finishPlayback, onLogin = { viewModel.requestLogin("player", it) }) }
-            }
+        Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+            key(state.route.key) { TvPlayerRoute(state.route, state.quality, state.autoContinue, state.danmakuEnabled,
+                loader = viewModel.playbackLoader, toggleAutoContinue = viewModel::toggleAutoContinue, privacyMode = state.privacyMode, enteredMs = viewModel.playerEntryMs,
+                nextRelated = viewModel::nextRelated, onPlayRelated = viewModel::playRelated,
+                sponsorOptions = state.plugins.activeSponsor,
+                blockedDanmaku = if (state.plugins.danmakuFilter) state.filters.danmaku else "", playback = state.playback, onPlayback = viewModel::updatePlayback, onToggleDanmaku = viewModel::toggleDanmaku,
+                danmakuSettings = state.danmakuSettings, onUpdateDanmakuSettings = viewModel::updateDanmakuSettings,
+                onDetail = viewModel::showPlaybackDetail, onCheckpoint = viewModel::checkpointPlayback, onBack = viewModel::finishPlayback, onLogin = { viewModel.requestLogin("player", it) }) }
         }
         return
     }
@@ -277,7 +259,7 @@ private fun TvHomeContent(
             model.selectHomeTab(it)
         }
         if (tab == TV_POPULAR) TvPopularFilters(state, model)
-        TvContinueRow(continueItems, catalog.focusedId, resume, navigationFocus, model::playItem,
+        TvContinueRow(continueItems, catalog.focusedId, resume, navigationFocus, model::openVideo,
             { model.focusItem(it, state.route.key) })
         if (catalog.error != null && catalog.items.isNotEmpty()) {
             TvAppButton(model::refresh) { Text(stringResource(R.string.tv_action_retry)) }

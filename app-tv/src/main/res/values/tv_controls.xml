@@ -6,6 +6,9 @@
     <string name="tv_category_storage">存储</string>
     <string name="tv_category_info">信息</string>
     <string name="tv_category_about">关于</string>
+    <string name="tv_auto_play">自动播放</string>
+    <string name="tv_auto_play_hint">在列表中选择视频后直接播放。关闭后先打开详情页。</string>
+    <string name="tv_video_details">视频详情</string>
     <string name="tv_setting_auto">自动连播</string>
     <string name="tv_setting_dm">弹幕</string>
     <string name="tv_setting_blur">模糊效果</string>
