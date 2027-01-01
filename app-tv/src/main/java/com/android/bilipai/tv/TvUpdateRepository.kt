@@ -1,6 +1,7 @@
 package com.android.bilipai.tv
 
 import android.content.Context
+import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 import com.android.purebilibili.core.network.NetworkModule
 import java.io.File
@@ -86,11 +87,12 @@ internal object TvUpdateRepository {
         }
 
     suspend fun check(context: Context, source: TvUpdateSource, includeBeta: Boolean): TvRelease? = withContext(Dispatchers.IO) {
+        val abi = TvAbi.preferred(Build.SUPPORTED_ABIS) ?: return@withContext null
         val local = context.packageManager.getPackageInfo(context.packageName, 0)
         request(source.releasesUrl, apk = false) { response ->
             val body = response.body
             if (body.contentLength() > MAX_JSON || body.source().request(MAX_JSON + 1)) throw IOException()
-            latestTvRelease(body.string(), local.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(local), includeBeta)
+            latestTvRelease(body.string(), local.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(local), abi, includeBeta)
         }
     }
 
@@ -111,7 +113,7 @@ internal object TvUpdateRepository {
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
         val temp = File.createTempFile("tv-download-", ".apk", context.cacheDir)
         try {
-            request(source.downloadUrl(release.tag), apk = true) { response ->
+            request(source.downloadUrl(release), apk = true) { response ->
                 val length = response.body.contentLength()
                 if (length >= 0 && length != release.size) throw InvalidTvApk()
                 temp.outputStream().buffered().use { out ->

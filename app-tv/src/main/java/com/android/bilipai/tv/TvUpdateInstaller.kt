@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import java.io.File
+import java.util.zip.ZipFile
 
 class TvUpdateFileProvider : FileProvider()
 
@@ -21,6 +22,14 @@ private fun PackageInfo.identity(): TvPackageIdentity {
         signers.orEmpty().map { it.toCharsString() }.toSet())
 }
 
+// A signed APK can still have been uploaded under the wrong asset name.
+internal fun matchesTvAbi(file: File, abi: TvAbi): Boolean = ZipFile(file).use { apk ->
+    val packaged = apk.entries().asSequence().map { it.name }
+        .filter { it.startsWith("lib/") && it.endsWith(".so") }
+        .map { it.substringAfter("lib/").substringBefore('/') }.toSet()
+    packaged == setOf(abi.id)
+}
+
 /** Require the exact signing identity of the installed TV app, including on Android 7.x and 8.x. */
 @Suppress("DEPRECATION")
 internal fun verifyTvPackage(context: Context, file: File, release: TvRelease) {
@@ -29,7 +38,9 @@ internal fun verifyTvPackage(context: Context, file: File, release: TvRelease) {
     val packages = context.packageManager
     val local = packages.getPackageInfo(context.packageName, flags)
     val remote = packages.getPackageArchiveInfo(file.absolutePath, flags) ?: throw InvalidTvApk()
-    if (!release.accepts(local.identity(), remote.identity())) throw InvalidTvApk()
+    val minSdk = remote.applicationInfo?.minSdkVersion ?: throw InvalidTvApk()
+    if (minSdk > Build.VERSION.SDK_INT || !release.accepts(local.identity(), remote.identity())) throw InvalidTvApk()
+    if (release.abi.id !in Build.SUPPORTED_ABIS || !matchesTvAbi(file, release.abi)) throw InvalidTvApk()
 }
 
 @Suppress("DEPRECATION")

@@ -139,7 +139,7 @@ internal fun TvUpdateHost(screen: TvScreen, model: TvUpdateViewModel = viewModel
             .verticalScroll(rememberScrollState()).padding(TvUiTokens.pagePadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.tv_update_new_version, release.version), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.tv_update_package, state.source.label(), release.size / 1048576f))
+            Text(stringResource(R.string.tv_update_package, state.source.label(), release.abi.id, release.size / 1048576f))
             if (state.phase == TvUpdatePhase.Downloading) TvUpdateProgress(state)
             if (state.phase == TvUpdatePhase.Ready) Text(stringResource(R.string.tv_update_verified))
             state.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }

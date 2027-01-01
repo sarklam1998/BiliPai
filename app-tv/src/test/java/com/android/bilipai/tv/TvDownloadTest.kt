@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 class TvDownloadTest {
     private val apk = ByteArray(190_001) { it.toByte() }
     private val hash = MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02x".format(it) }
-    private val release = TvRelease("0.2.0-beta.4", 6, "v0.2.0-beta.4", apk.size.toLong(), hash)
+    private val release = TvRelease("0.2.0-beta.4", 6, "v0.2.0-beta.4", apk.size.toLong(), hash, TvAbi.Arm64)
 
     @Test fun `download and cached verification check identical bytes`() {
         val progress = mutableListOf<Long>()

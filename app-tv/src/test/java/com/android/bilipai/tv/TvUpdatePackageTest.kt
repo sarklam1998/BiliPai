@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class TvUpdatePackageTest {
-    private val release = TvRelease("0.2.0-beta.4", 6, "tv-v0.2.0-beta.4", 100, "a".repeat(64))
+    private val release = TvRelease("0.2.0-beta.4", 6, "tv-v0.2.0-beta.4", 100, "a".repeat(64), TvAbi.Arm64)
     private val local = TvPackageIdentity(TV_APP_ID, "0.2.0-beta.3", 5, setOf("signer"))
     private val apk = local.copy(version = release.version, code = release.code)
 

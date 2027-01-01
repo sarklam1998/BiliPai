@@ -357,7 +357,7 @@
     <string name="tv_update_source">更新源</string>
     <string name="tv_update_include_beta">检测 Beta 版</string>
     <string name="tv_update_source_format">更新源 · %1$s</string>
-    <string name="tv_update_package">%1$s · arm64 · %2$.1f MiB</string>
+    <string name="tv_update_package">%1$s · %2$s · %3$.1f MiB</string>
     <string name="tv_update_progress">下载中 %1$d%% · %2$.1f / %3$.1f MiB</string>
     <string name="tv_update_download">下载更新</string>
     <string name="tv_update_later">稍后再说</string>

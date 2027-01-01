@@ -357,7 +357,7 @@
     <string name="tv_update_source">Update source</string>
     <string name="tv_update_include_beta">Check for Beta releases</string>
     <string name="tv_update_source_format">Update source · %1$s</string>
-    <string name="tv_update_package">%1$s · arm64 · %2$.1f MiB</string>
+    <string name="tv_update_package">%1$s · %2$s · %3$.1f MiB</string>
     <string name="tv_update_progress">Downloading %1$d%% · %2$.1f / %3$.1f MiB</string>
     <string name="tv_update_download">Download update</string>
     <string name="tv_update_later">Later</string>
