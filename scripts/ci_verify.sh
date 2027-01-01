@@ -9,5 +9,5 @@ case "${1:-Debug}" in
 esac
 
 python3 -B scripts/check_tv_architecture.py
-./gradlew --configure-on-demand -PtvArm64Only=true \
+./gradlew --configure-on-demand \
   :app-tv:testDebugUnitTest ":app-tv:assemble$variant"

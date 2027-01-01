@@ -4,7 +4,7 @@ set -euo pipefail
 repo_dir="$(cd "$(dirname "$0")/.." && pwd)"
 avd_name=Television_4K
 device_serial=""
-apk_path="$repo_dir/app-tv/build/outputs/apk/debug/app-tv-debug.apk"
+apk_path=""
 build_requested=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -29,7 +29,6 @@ if [[ -z "$adb_bin" ]]; then adb_bin="$sdk_dir/platform-tools/adb"; fi
 if $build_requested; then
   (cd "$repo_dir" && ./gradlew :app-tv:assembleDebug --console=plain)
 fi
-[[ -f "$apk_path" ]] || { echo "APK missing: $apk_path. Use --apk or explicitly request a build with --build." >&2; exit 1; }
 "$adb_bin" start-server >/dev/null
 find_avd() {
   local candidate name
@@ -62,6 +61,16 @@ features="$("$adb_bin" -s "$device_serial" shell pm list features)"
 if [[ "$features" != *android.software.leanback* && "$features" != *android.hardware.type.television* ]]; then
   echo "Refusing to install TV APK on a device without TV features: $device_serial" >&2; exit 1
 fi
+if [[ -z "$apk_path" ]]; then
+  abis=$("$adb_bin" -s "$device_serial" shell getprop ro.product.cpu.abilist | tr -d '\r')
+  case ",$abis," in
+    *,arm64-v8a,*) abi=arm64-v8a ;;
+    *,armeabi-v7a,*) abi=armeabi-v7a ;;
+    *) echo "Unsupported TV ABIs: $abis" >&2; exit 1 ;;
+  esac
+  apk_path="$repo_dir/app-tv/build/outputs/apk/debug/app-tv-$abi-debug.apk"
+fi
+[[ -f "$apk_path" ]] || { echo "APK missing: $apk_path. Use --apk or explicitly request a build with --build." >&2; exit 1; }
 "$adb_bin" -s "$device_serial" install -r "$apk_path"
 "$adb_bin" -s "$device_serial" shell am start -W -n com.android.bilipai.tv/.TvActivity
 echo "BiliPai TV is open on $device_serial. Use arrows, Enter and the emulator Back button."

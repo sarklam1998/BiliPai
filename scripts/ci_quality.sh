@@ -14,4 +14,4 @@ shift
 if [[ -n "${CI_GRADLE_MAX_WORKERS:-}" ]]; then
   tasks+=("--max-workers=$CI_GRADLE_MAX_WORKERS")
 fi
-./gradlew --configure-on-demand -PtvArm64Only=true "${tasks[@]}" --console=plain "$@"
+./gradlew --configure-on-demand "${tasks[@]}" --console=plain "$@"

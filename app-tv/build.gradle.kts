@@ -13,13 +13,18 @@ android {
     defaultConfig {
         applicationId = "com.android.bilipai.tv"
         minSdk = 24
-        if (providers.gradleProperty("tvArm64Only").orNull == "true") {
-            ndk { abiFilters += "arm64-v8a" }
-        }
         targetSdk = 37
         versionCode = 8
         versionName = "0.2.0-beta.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = false
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
