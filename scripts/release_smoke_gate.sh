@@ -19,7 +19,7 @@ info=$("$bt/aapt2" dump badging "$apk")
 grep -F "package: name='com.android.bilipai.tv'" <<< "$info"
 grep -F "leanback-launchable-activity: name='com.android.bilipai.tv.TvActivity'" <<< "$info"
 grep -Fx "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'" <<< "$info"
-grep -Fx "minSdkVersion:'24'" <<< "$info"
+grep -Fx "minSdkVersion:'28'" <<< "$info"
 case "${apk##*/}" in
   BiliPai-TV-arm64-v8a.apk) abi=arm64-v8a ;;
   BiliPai-TV-armeabi-v7a.apk) abi=armeabi-v7a ;;

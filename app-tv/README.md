@@ -1,6 +1,6 @@
 # BiliPai TV
 
-本 fork 的 Android 构建与发布目标是 `:app-tv`，包名为 `com.android.bilipai.tv`。最低 Android 7.0（API 24）。按电视系统支持的架构安装其中一个独立 APK。
+本 fork 的 Android 构建与发布目标是 `:app-tv`，包名为 `com.android.bilipai.tv`。最低 Android 9（API 28）。按电视系统支持的架构安装其中一个独立 APK。
 
 | 系统支持的 ABI | 安装包 |
 | --- | --- |
@@ -9,11 +9,9 @@
 
 64 位芯片也可能运行 32 位系统。可用 `adb shell getprop ro.product.cpu.abilist` 查看系统列表。两包共用包名、版本码和签名。同版本切换安装包时需手动覆盖安装。
 
-### Android 7 兼容性
+### 系统兼容性
 
-TV 实际依赖的 Compose UI 和 Foundation 1.13.1、Coil 3.7.0、Cronet 500.1.0 要求 API 24，Media3 1.11.2 要求 API 23。TV 使用核心库脱糖兼容日期时间和 Base64。Android 7 的弹幕使用普通画布，安装更新使用系统安全设置的「未知来源」开关。Android 8 及以上按应用授权。
-
-项目附带的 FFmpeg 音频扩展只适用于 Android 8 及以上的 arm64 进程。32 位设备和 Android 7 通过系统解码器播放，杜比音频取决于系统解码能力。
+两个安装包均要求 Android 9 或更高版本。安装应用内更新时，需为 BiliPai TV 授予安装未知应用的权限。FFmpeg 音频扩展仅随 arm64 包提供，32 位设备使用系统音频解码器。两种架构的视频均优先使用系统硬件解码器。
 
 ## 遥控器
 

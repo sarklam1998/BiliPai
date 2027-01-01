@@ -12,10 +12,10 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "com.android.bilipai.tv"
-        minSdk = 24
+        minSdk = 28
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.2.0-beta.8"
+        versionCode = 11
+        versionName = "0.2.0-beta.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     splits {
@@ -28,7 +28,7 @@ android {
     }
     buildFeatures { compose = true }
     compileOptions {
-        // Backport java.time and java.util.Base64 for TV and its shared code on Android 7.x.
+        // Keep core library desugaring enabled for shared module dependencies.
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
