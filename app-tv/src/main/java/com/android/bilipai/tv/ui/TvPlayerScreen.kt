@@ -85,6 +85,7 @@ private enum class PlayerDialog { Quality, Speed, Episodes, Audio, Language, Sub
 
 @Composable
 internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Boolean, danmakuEnabled: Boolean,
+    loader: com.android.bilipai.tv.TvPlaybackLoader,
     nextRelated: suspend (String) -> VideoItem?, onPlayRelated: (SharedPlaybackState, VideoItem) -> Unit,
     sponsorOptions: com.android.bilipai.tv.TvSponsorOptions? = null,
     blockedDanmaku: String, playback: TvPlaybackOptions, onToggleDanmaku: () -> Unit,
@@ -92,12 +93,13 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     onCheckpoint: (SharedPlaybackState) -> Unit, onBack: (SharedPlaybackState) -> Unit, onLogin: (SharedPlaybackState) -> Unit = {}) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    val session = remember { SharedPlaybackSession(context, preferredVideoCodec = playback.codec.ifEmpty { "avc1" }) }
+    val session = remember { SharedPlaybackSession(context, preferredVideoCodec = playback.codec.ifEmpty { "avc1" }, loadPlayback = loader::load) }
     val playbackState = session.state.collectAsStateWithLifecycle()
     val state by playbackState
     var cid by remember { mutableLongStateOf(route.cid) }
     var quality by remember { mutableIntStateOf(defaultQuality) }
     var retry by remember { mutableIntStateOf(0) }
+    var appliedRetry by remember { mutableIntStateOf(0) }
     var startPosition by remember { mutableStateOf(route.startPositionMs) }
     var audioQuality by remember { mutableIntStateOf(-1) }
     var audioLanguage by remember { mutableStateOf<String?>(null) }
@@ -135,8 +137,10 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     }
     LaunchedEffect(session) { session.setSpeed(route.speed) }
     LaunchedEffect(session, cid, quality, retry, audioQuality, audioLanguage) {
+        val manualRetry = appliedRetry != retry
+        appliedRetry = retry
         session.load(SharedPlaybackRequest(route.bvid, route.aid, cid, quality, startPosition, audioQuality, audioLanguage),
-            playOnLoad && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+            playOnLoad && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED), refresh = manualRetry)
     }
     LaunchedEffect(session, cid, quality, retry, audioQuality, audioLanguage) {
         session.state.map { it.failure }.filterNotNull().distinctUntilChangedBy { it.episode }.collect { session.recover() }

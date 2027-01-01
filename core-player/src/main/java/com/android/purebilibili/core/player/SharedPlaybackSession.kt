@@ -79,6 +79,8 @@ class SharedPlaybackSession(
     context: Context,
     private val preferHardware: Boolean = true,
     private val preferredVideoCodec: String = "avc1",
+    private val loadPlayback: suspend (SharedPlaybackRequest, Boolean) -> Result<LoadedPlayback> =
+        { request, _ -> SharedPlaybackRepository.load(request) },
 ) : AutoCloseable {
     private val appContext = context.applicationContext
     private val mutableState = MutableStateFlow(SharedPlaybackState())
@@ -177,7 +179,7 @@ class SharedPlaybackSession(
 
     init { player.addListener(listener) }
 
-    suspend fun load(request: SharedPlaybackRequest, playWhenReady: Boolean = true, recovering: Boolean = false) {
+    suspend fun load(request: SharedPlaybackRequest, playWhenReady: Boolean = true, recovering: Boolean = false, refresh: Boolean = false) {
         check(!closed)
         persistPosition()
         if (!recovering) {
@@ -197,7 +199,7 @@ class SharedPlaybackSession(
         mutableState.update { previous.copy(status = if (recovering) PlaybackStatus.Recovering else PlaybackStatus.Loading,
             playing = false, canSeek = false, error = null, failure = null) }
         lastTickMs = android.os.SystemClock.elapsedRealtime()
-        val result = SharedPlaybackRepository.load(request)
+        val result = loadPlayback(request, recovering || refresh)
         currentCoroutineContext().ensureActive()
         if (closed || ticket != generation) return
         val loaded = result.getOrElse { loadError ->

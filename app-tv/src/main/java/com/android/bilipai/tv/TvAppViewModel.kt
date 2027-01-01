@@ -159,6 +159,9 @@ fun VideoItem.tvId(): String = bvid.takeIf { it.isNotBlank() } ?: "aid:${aid.tak
 class TvAppViewModel(application: Application, private val savedState: SavedStateHandle) : AndroidViewModel(application) {
     private val preferences = TvPreferences(application)
     private val recent = RecentPlaybackStore(application)
+    internal val playbackLoader = TvPlaybackLoader(viewModelScope)
+    private var warmup: Job? = null
+    private var warmPart: Pair<String, Long>? = null
     private val stack = runCatching {
         Json.decodeFromString<List<TvRoute>>(savedState.get<String>("routes") ?: "[]")
     }.getOrDefault(emptyList()).ifEmpty { listOf(TvRoute()) }.toMutableList()
@@ -210,6 +213,17 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         viewModelScope.launch {
             val loadPlugins = launch { plugins.load() }
             withContext(Dispatchers.IO) { TokenManager.awaitRestore() }
+            // Warm the shared WBI keys and the playback account in parallel with the home feed.
+            launch(Dispatchers.IO) {
+                com.android.purebilibili.core.network.WbiKeyManager.getWbiKeys()
+            }
+            launch(Dispatchers.IO) {
+                kotlinx.coroutines.withTimeoutOrNull(1_000L) {
+                    com.android.purebilibili.core.network.BuvidManager.ensureBuvid3(
+                        com.android.purebilibili.core.network.NetworkModule.playbackAccount()
+                    )
+                }
+            }
             loadPlugins.join()
             refreshAccount().join()
             refreshContinueWatching()
@@ -492,7 +506,13 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     }
 
     private fun loadRoute() {
-        when (mutableState.value.route.screen) {
+        val route = mutableState.value.route
+        if (route.screen != TvScreen.Player || warmPart != (route.bvid to route.cid)) {
+            warmup?.cancel()
+            warmPart = null
+        }
+        if (route.screen != TvScreen.Detail) detailExtrasJob?.cancel()
+        when (route.screen) {
             TvScreen.Detail -> loadDetail()
             TvScreen.Comments -> if (mutableState.value.comments.items.isEmpty()) loadCommentsList(reset = true)
             TvScreen.Login -> {
@@ -507,7 +527,12 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                     }
                 }
             }
-            TvScreen.Settings, TvScreen.Player -> Unit
+            TvScreen.Player -> if (warmPart == null && route.cid > 0L) {
+                // A direct play request can start the API call before Compose constructs ExoPlayer.
+                val quality = state.value.quality
+                warmup = viewModelScope.launch { playbackLoader.prefetch(route.bvid, route.cid, quality) }
+            }
+            TvScreen.Settings -> Unit
             TvScreen.Search -> {
                 loadTrending()
                 if (mutableState.value.query.isNotBlank() && mutableState.value.catalog.page == 0) loadCatalog()
@@ -689,16 +714,25 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     private var detailExtrasJob: Job? = null
     private fun loadDetailExtras(info: ViewInfo, ticket: Long) {
         detailExtrasJob?.cancel()
+        warmup?.cancel()
+        if (!state.value.privacyMode) {
+            warmPart = info.bvid to info.cid
+            val quality = state.value.quality
+            warmup = viewModelScope.launch {
+                launch { playbackLoader.prefetchHistory(info) }
+                playbackLoader.prefetch(info.bvid, info.cid, quality)
+            }
+        }
         mutableState.update { it.copy(related = emptyList(), relatedLoading = true, creator = null) }
         detailExtrasJob = viewModelScope.launch {
+            launch {
+                val stats = VideoCatalogRepository.getCreatorCardStats(info.owner.mid).getOrNull()
+                if (ticket == revision && stats != null) mutableState.update { it.copy(creator = stats) }
+            }
             val related = withContext(Dispatchers.IO) {
                 VideoCatalogRepository.getRelatedVideos(info.bvid).map { it.toVideoItem() }
             }
             if (ticket == revision) mutableState.update { it.copy(related = it.filterVideos(related), relatedLoading = false) }
-        }
-        viewModelScope.launch {
-            val stats = VideoCatalogRepository.getCreatorCardStats(info.owner.mid).getOrNull()
-            if (ticket == revision && stats != null) mutableState.update { it.copy(creator = stats) }
         }
     }
 
@@ -823,6 +857,8 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     }
 
     fun signOut() = viewModelScope.launch {
+        warmup?.cancel()
+        playbackLoader.clear()
         accountJob?.cancel(); accountRevision++
         qrJob?.cancel()
         SessionRepository.signOut(getApplication()); catalogOwner = null; catalogs.clear(); details.clear(); continueJob?.cancel(); actionJob?.cancel(); pendingAction = null; savedState["pendingAction"] = null; savedState["pendingOwner"] = null
@@ -1148,6 +1184,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         mutableState.update { it.copy(gridDensity = scale) }
     }
     fun clearLocalProgress() {
+        playbackLoader.clear()
         continueJob?.cancel()
         recent.clear(TokenManager.midCache)
         preferences.clearLastParts()

@@ -11,6 +11,8 @@ import com.android.purebilibili.data.repository.ContentRequestException
 import com.android.purebilibili.data.repository.PlaybackStreamDataSource
 import com.android.purebilibili.data.repository.SharedContentRepository
 import com.android.purebilibili.data.repository.buildPlayUrlWbiBaseParams
+import com.android.purebilibili.data.repository.resolveInitialStartQuality
+import com.android.purebilibili.data.repository.shouldRequestPlayUrlTryLook
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,11 +83,27 @@ object SharedPlaybackRepository {
                 // Web playback is the same account's fallback; entitlements stay server controlled.
             }
         }
+        val params = buildPlayUrlWbiBaseParams(bvid, cid, quality) +
+            (audioLanguage?.let { mapOf("cur_language" to it, "lang" to it) } ?: emptyMap())
+        return webStreams(params, usePlaybackAccount)
+    }
+
+    /** Foreground video uses the Web catalogue. Only an explicit HDR Vivid request needs the app path. */
+    suspend fun loadCatalogStreams(bvid: String, cid: Long, quality: Int, audioLanguage: String?): PlayUrlData {
+        if (quality == 129) return loadStreams(bvid, cid, quality, audioLanguage, true, true)
+        val account = NetworkModule.playbackAccount()
+        val loggedIn = !(account?.sessData ?: TokenManager.sessDataCache).isNullOrBlank()
+        val params = buildPlayUrlWbiBaseParams(
+            bvid, cid, resolveInitialStartQuality(quality), audioLang = audioLanguage,
+            tryLook = shouldRequestPlayUrlTryLook(loggedIn, auto1080pEnabled = true),
+        )
+        return webStreams(params, usePlaybackAccount = true)
+    }
+
+    private suspend fun webStreams(params: Map<String, String>, usePlaybackAccount: Boolean): PlayUrlData {
         val keys = WbiKeyManager.getWbiKeys().getOrThrow()
         val api = if (usePlaybackAccount) NetworkModule.playbackApi() else NetworkModule.api
-        val response = api.getPlayUrl(WbiUtils.sign(
-            buildPlayUrlWbiBaseParams(bvid, cid, quality) + (audioLanguage?.let { mapOf("cur_language" to it, "lang" to it) } ?: emptyMap()), keys.first, keys.second,
-        ))
+        val response = api.getPlayUrl(WbiUtils.sign(params, keys.first, keys.second))
         if (response.code != 0) throw ContentRequestException(response.code, response.message)
         return response.data?.takeIf { it.hasPlayableStream() }
             ?: error(NetworkModule.appContext?.getString(com.android.purebilibili.player.core.R.string.core_player_no_playable_stream) ?: "No playable video stream")
