@@ -52,3 +52,12 @@ internal fun tvDetailTarget(
     in primary, in secondary, in parts, in recommendations -> requested
     else -> "play"
 }
+
+internal fun <T> tvPanelIndex(options: List<Pair<T, String>>, current: T?): Int? =
+    if (options.isEmpty()) null else options.indexOfFirst { it.first == current }.coerceAtLeast(0)
+
+internal fun isTvConfirmKey(code: Int): Boolean = when (code) {
+    android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
+    android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_BUTTON_A -> true
+    else -> false
+}

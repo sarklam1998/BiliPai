@@ -50,4 +50,18 @@ class TvFocusPolicyTest {
         assertEquals("description", target("expand", expanded = true))
         assertEquals("expand", target("description"))
     }
+
+    @Test fun `panel opens at the current value even when many episodes have identical labels`() {
+        val episodes = (1L..250L).map { it to "episode" }
+        assertEquals(199, tvPanelIndex(episodes, 200L))
+        assertEquals(0, tvPanelIndex(episodes, 520L))
+        assertEquals(0, tvPanelIndex(episodes, null))
+        assertNull(tvPanelIndex(emptyList(), 1L))
+        assertEquals(1, tvPanelIndex(listOf(1f to "1x", 1.25f to "1.25x"), 1.25f))
+    }
+
+    @Test fun `track and player agree on remote keyboard and controller confirmation`() {
+        for (key in listOf(23, 66, 160, 96)) assertTrue(isTvConfirmKey(key))
+        for (key in listOf(4, 19, 20, 21, 22, 82)) assertFalse(isTvConfirmKey(key))
+    }
 }

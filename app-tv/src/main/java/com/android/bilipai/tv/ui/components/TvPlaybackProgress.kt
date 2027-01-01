@@ -9,6 +9,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import com.android.bilipai.tv.ui.isTvConfirmKey
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,7 +32,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
@@ -40,10 +45,8 @@ import androidx.tv.material3.Text
 import com.android.bilipai.tv.ui.TvMediaColors
 import com.android.bilipai.tv.ui.TvUiTokens
 import com.android.purebilibili.core.player.resolveProgressFraction
-import com.android.purebilibili.core.ui.AppSpacingTokens
 import com.android.purebilibili.core.ui.drawMediaProgressTrack
 import com.android.purebilibili.core.util.FormatUtils
-import android.view.KeyEvent as AndroidKeyEvent
 
 /**
  * 播放进度轨：深色半透明面板 + 品牌色进度轨，聚焦时以品牌色描边表达（与卡片焦点语言一致），
@@ -77,17 +80,23 @@ internal fun TvPlaybackProgress(
     Column(
         modifier = modifier
             .clip(panelShape)
-            .background(TvMediaColors.Panel, panelShape)
+            .background(if (focused) TvMediaColors.Panel else Color.Transparent, panelShape)
             .border(
                 TvUiTokens.focusBorderWidth,
                 if (focused && interactive) colors.primary else Color.Transparent,
                 panelShape,
             )
-            .padding(horizontal = TvUiTokens.cardPadding, vertical = AppSpacingTokens.Small)
+            .padding(horizontal = TvUiTokens.cardPadding, vertical = 6.dp)
             .onFocusChanged { focused = it.isFocused }
             .focusProperties { canFocus = interactive }
+            .onPreviewKeyEvent { event ->
+                if (!interactive || previewPositionMs != null || !isTvConfirmKey(event.nativeKeyEvent.keyCode)) {
+                    return@onPreviewKeyEvent false
+                }
+                if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) onStartPreview()
+                true
+            }
             .focusable()
-            .onPreviewKeyEvent(::handleSeekKeyEvent)
             .semantics {
                 if (!interactive) disabled()
                 if (durationMs > 0) progressBarRangeInfo = ProgressBarRangeInfo(
@@ -96,16 +105,30 @@ internal fun TvPlaybackProgress(
                 stateDescription = seekStateDescription
             }
             .testTag("tv-seek"),
-        verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Small),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(
-            if (durationMs > 0) stringResource(R.string.tv_seek_position_with_duration_format, actualTime, FormatUtils.formatDuration(durationMs))
-            else stringResource(R.string.tv_seek_position_unknown_duration_format, actualTime),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurface,
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                if (durationMs > 0) stringResource(R.string.tv_seek_position_with_duration_format, actualTime, FormatUtils.formatDuration(durationMs))
+                else stringResource(R.string.tv_seek_position_unknown_duration_format, actualTime),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White, maxLines = 1,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                when {
+                    targetTime != null -> stringResource(R.string.tv_seek_hint_preview_format, targetTime)
+                    interactive -> stringResource(R.string.tv_seek_hint_adjust)
+                    durationMs <= 0 -> stringResource(R.string.tv_seek_hint_unknown_duration)
+                    else -> stringResource(R.string.tv_seek_hint_unsupported)
+                },
+                style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                color = if (targetTime != null) colors.primary else Color.White.copy(alpha = .82f),
+            )
+        }
         if (durationMs > 0) {
-            Spacer(Modifier.fillMaxWidth().height(AppSpacingTokens.ExtraLarge).drawBehind {
+            Spacer(Modifier.fillMaxWidth().height(28.dp).drawBehind {
                 val actualFraction = resolveProgressFraction(positionMsProvider(), durationMs)
                 drawMediaProgressTrack(
                     progressFraction = actualFraction,
@@ -128,21 +151,5 @@ internal fun TvPlaybackProgress(
                 drawCircle(Color.White, radius, Offset(x, size.height / 2f))
             })
         }
-        Text(
-            when {
-                targetTime != null -> stringResource(R.string.tv_seek_hint_preview_format, targetTime)
-                interactive -> stringResource(R.string.tv_seek_hint_adjust)
-                durationMs <= 0 -> stringResource(R.string.tv_seek_hint_unknown_duration)
-                else -> stringResource(R.string.tv_seek_hint_unsupported)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurface.copy(alpha = 0.72f),
-        )
     }
 }
-
-/** 中心键/回车开始预览（确认跳转由播放器根层在 pendingSeek 存在时先行消费）。 */
-private fun handleSeekKeyEvent(event: KeyEvent): Boolean =
-    event.type == KeyEventType.KeyUp &&
-        (event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
-            event.nativeKeyEvent.keyCode == AndroidKeyEvent.KEYCODE_ENTER)
