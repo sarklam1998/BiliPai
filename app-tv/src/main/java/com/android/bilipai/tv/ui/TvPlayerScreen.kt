@@ -160,12 +160,16 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     LaunchedEffect(session, cid, quality, retry, audioQuality, audioLanguage, playback.codec) {
         val manualRetry = appliedRetry != retry
         appliedRetry = retry
+        if (manualRetry && session.state.value.info == null) loader.invalidateDetail(route.bvid, route.aid, cid)
         session.load(SharedPlaybackRequest(route.bvid, route.aid, cid, quality, startPosition, audioQuality, audioLanguage, playback.codec.ifEmpty { "avc1" }),
             playOnLoad && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED), refresh = manualRetry)
         if (session.state.value.status == PlaybackStatus.Ready) timing?.prepared()
     }
     LaunchedEffect(session, cid, quality, retry, audioQuality, audioLanguage, playback.codec) {
-        session.state.map { it.failure }.filterNotNull().distinctUntilChangedBy { it.episode }.collect { session.recover() }
+        session.state.map { it.failure }.filterNotNull().distinctUntilChangedBy { it.episode }.collect {
+            // Metadata has its own retry budget. CDN and decoder recovery require a resolved video.
+            if (session.state.value.info != null) session.recover()
+        }
     }
     // Keep auxiliary requests and the danmaku renderer out of the first frame's CPU/network budget.
     val showExtras = state.firstFrameRendered && state.status != PlaybackStatus.Failed && state.info != null

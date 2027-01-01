@@ -180,12 +180,22 @@ internal fun TvUiState.filterVideos(videos: List<VideoItem>) =
 
 fun VideoItem.tvId(): String = bvid.takeIf { it.isNotBlank() } ?: "aid:${aid.takeIf { it > 0 } ?: id}"
 
+internal fun TvUiState.videoRoute(video: VideoItem): TvRoute {
+    val aid = video.aid.takeIf { it > 0 } ?: video.id
+    val recent = continuing.firstOrNull {
+        if (video.bvid.isNotBlank()) it.bvid == video.bvid else aid > 0 && it.aid == aid
+    }
+    return TvRoute(TvScreen.Detail, video.bvid, aid, cid = recent?.cid?.takeIf { it > 0L } ?: video.cid)
+}
+
 class TvAppViewModel(application: Application, private val savedState: SavedStateHandle) : AndroidViewModel(application) {
     private val preferences = TvPreferences(application)
     private val recent = RecentPlaybackStore(application)
     internal val playbackLoader = TvPlaybackLoader(viewModelScope)
     internal var playerEntryMs = 0L
         private set
+    private var focusWarmup: Job? = null
+    private var focusedVideo: String? = null
     private var warmup: Job? = null
     private var warmPart: Pair<String, Long>? = null
     private val stack = runCatching {
@@ -252,9 +262,10 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 }
             }
             loadPlugins.join()
-            refreshAccount().join()
-            refreshContinueWatching()
+            catalogOwner = TokenManager.midCache
+            refreshAccount()
             loadRoute()
+            refreshContinueWatching()
             // 长按 OK 缩放列数是隐藏手势，首次使用给一次性提示。
             if (!preferences.gridZoomHintShown) {
                 preferences.gridZoomHintShown = true
@@ -301,8 +312,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         return true
     }
 
-    fun openVideo(video: VideoItem) = navigate(TvRoute(TvScreen.Detail, video.bvid,
-        video.aid.takeIf { it > 0 } ?: video.id, cid = video.cid))
+    fun openVideo(video: VideoItem) = navigate(state.value.videoRoute(video))
     /** Resume directly when the selected item includes a CID. */
     fun playItem(video: VideoItem) {
         val cid = video.cid.takeIf { it > 0 } ?: return openVideo(video)
@@ -520,12 +530,28 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
 
     fun finishPlayback(snapshot: SharedPlaybackState) { checkpointPlayback(snapshot); back() }
 
-    fun focusItem(id: String, routeKey: String = mutableState.value.route.key) = mutableState.update {
-        if (it.route.key != routeKey) return@update it
-        val index = if (id.startsWith("up:")) it.catalog.users.indexOfFirst { user -> "up:${user.mid}" == id }
-            else if (id.startsWith("folder:")) it.catalog.folders.indexOfFirst { folder -> "folder:${folder.id}" == id }
-            else it.catalog.items.indexOfFirst { item -> item.tvId() == id }
-        it.copy(catalog = it.catalog.copy(focusedId = id, focusedIndex = index.coerceAtLeast(0)), resumeAction = null)
+    fun focusItem(id: String, routeKey: String = mutableState.value.route.key) {
+        val page = state.value
+        if (page.route.key != routeKey) return
+        val catalog = page.catalog
+        val index = if (id.startsWith("up:")) catalog.users.indexOfFirst { "up:${it.mid}" == id }
+            else if (id.startsWith("folder:")) catalog.folders.indexOfFirst { "folder:${it.id}" == id }
+            else catalog.items.indexOfFirst { it.tvId() == id }
+        mutableState.update { it.copy(catalog = catalog.copy(focusedId = id, focusedIndex = index.coerceAtLeast(0)), resumeAction = null) }
+        focusWarmup?.cancel()
+        focusedVideo = null
+        if (page.privacyMode || catalog.managing) return
+        val video = if (id.startsWith("continue:")) page.continuing.firstOrNull { "continue:${it.tvId()}" == id }
+            else catalog.items.getOrNull(index)?.takeIf { it.tvId() == id }
+        if (video == null || !video.bvid.startsWith("BV", true)) return
+        val target = page.videoRoute(video)
+        focusedVideo = video.bvid
+        focusWarmup = viewModelScope.launch {
+            // Fast scrolling must never create a queue of requests. Metadata only, no media bytes.
+            delay(400)
+            if (state.value.route.key != routeKey || state.value.privacyMode) return@launch
+            playbackLoader.resolveDetail(target.bvid, target.aid, target.cid)
+        }
     }
     fun saveScroll(index: Int, offset: Int, routeKey: String = mutableState.value.route.key) = mutableState.update {
         if (it.route.key != routeKey) return@update it
@@ -534,6 +560,10 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
 
     private fun loadRoute() {
         val route = mutableState.value.route
+        if (route.bvid != focusedVideo || route.screen !in listOf(TvScreen.Detail, TvScreen.Player)) {
+            focusWarmup?.cancel()
+            focusedVideo = null
+        }
         playerEntryMs = if (route.screen == TvScreen.Player) android.os.SystemClock.elapsedRealtime() else 0L
         if (route.screen != TvScreen.Player || warmPart != (route.bvid to route.cid)) {
             warmup?.cancel()
@@ -555,10 +585,16 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                     }
                 }
             }
-            TvScreen.Player -> if (warmPart == null && route.cid > 0L) {
-                // A direct play request can start the API call before Compose constructs ExoPlayer.
+            TvScreen.Player -> if (warmPart == null) {
+                // Start both API calls while Compose creates ExoPlayer. The loader joins in-flight calls.
                 val quality = state.value.quality
-                warmup = viewModelScope.launch { playbackLoader.prefetch(route.bvid, route.cid, quality) }
+                warmup = viewModelScope.launch {
+                    if (route.cid > 0) launch { playbackLoader.prefetch(route.bvid, route.cid, quality) }
+                    val info = playbackLoader.resolveDetail(route.bvid, route.aid, route.cid).getOrNull()
+                    if (info != null && (info.cid != route.cid || info.bvid != route.bvid)) {
+                        playbackLoader.prefetch(info.bvid, info.cid, quality)
+                    }
+                }
             }
             TvScreen.Settings -> Unit
             TvScreen.Search -> {
@@ -717,28 +753,21 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         val route = mutableState.value.route
         contentJob?.cancel()
         val ticket = ++revision
-        val cached = details[route.key].takeUnless { force }
-        if (cached != null) {
-            loadDetailExtras(cached, ticket)
-            contentJob = viewModelScope.launch {
-                val resumePosition = readDetailResumePosition(cached)
-                if (ticket == revision) {
-                    mutableState.update { it.copy(detailResumePositionMs = resumePosition) }
-                    loadDetailActions(cached, ticket)
-                }
-            }
-            return
+        if (force) {
+            focusWarmup?.cancel()
+            details.remove(route.key)
         }
-        mutableState.update { it.copy(detailLoading = true, detailError = null) }
+        val cached = details[route.key]
+        if (cached == null) mutableState.update { it.copy(detail = null, detailLoading = true, detailError = null) }
         contentJob = viewModelScope.launch {
-            val requestedCid = recent.items(TokenManager.midCache).firstOrNull { it.bvid == route.bvid || it.aid == route.aid && route.aid > 0 }?.cid ?: route.cid
-            val result = SharedContentRepository.detail(route.bvid, route.aid, requestedCid)
-            val resumePosition = result.getOrNull()?.let { readDetailResumePosition(it) } ?: 0
+            val result = if (cached != null) Result.success(cached)
+                else playbackLoader.resolveDetail(route.bvid, route.aid, route.cid, force)
             if (ticket != revision) return@launch
             result.fold(onSuccess = { info ->
                 details[route.key] = info
+                val resume = readDetailResumePosition(info)
+                mutableState.update { it.copy(detail = info, detailLoading = false, detailResumePositionMs = resume) }
                 loadDetailExtras(info, ticket)
-                mutableState.update { it.copy(detail = info, detailLoading = false, detailResumePositionMs = resumePosition) }
                 loadDetailActions(info, ticket)
             }, onFailure = { error ->
                 if (isAuthenticationFailure(error)) {
@@ -778,14 +807,13 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
 
     // The same CID progress and completion policy used by SharedPlaybackSession.
     // Server progress is only known after streams load; unknown progress keeps the label as “播放”.
-    private suspend fun readDetailResumePosition(info: ViewInfo): Long = withContext(Dispatchers.IO) {
+    private fun readDetailResumePosition(info: ViewInfo): Long =
         resolvePlaybackResumePosition(
             explicitMs = null,
-            localMs = recent.items(TokenManager.midCache).firstOrNull { it.bvid == info.bvid && it.cid == info.cid }?.progress?.times(1000L) ?: 0,
+            localMs = state.value.continuing.firstOrNull { it.bvid == info.bvid && it.cid == info.cid }?.progress?.times(1000L) ?: 0,
             serverMs = null,
             durationMs = (info.pages.firstOrNull { it.cid == info.cid }?.duration ?: 0) * 1_000L,
         )
-    }
 
     /**
      * 历史列表加载时合并本地持久化进度：与手机端 enrichHistoryProgress 消费同一共享规则
@@ -827,10 +855,17 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
             result.fold(onSuccess = { account ->
                 val previousMid = catalogOwner
                 if (account != null || pendingAction == null) {
-                    if (previousMid != account?.mid) { catalogs.clear(); revision++; contentJob?.cancel() }
+                    if (previousMid != account?.mid) {
+                        catalogs.clear()
+                        details.clear()
+                        playbackLoader.clear()
+                        val screen = state.value.route.screen
+                        if (screen.isCatalog) loadCatalog(reset = true)
+                        if (screen == TvScreen.Detail) loadDetail(force = true)
+                    }
                     catalogOwner = account?.mid
                 }
-                mutableState.update { it.copy(account = account, accountError = null, continuing = recent.items(account?.mid)) }
+                mutableState.update { it.copy(account = account, accountError = null) }
             }, onFailure = { error -> mutableState.update { it.copy(accountError = error.message) } })
         }.also { accountJob = it }
     }
@@ -1213,6 +1248,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     }
 
     fun selectHomeTab(tab: Int) {
+        focusWarmup?.cancel()
         val current = state.value
         if (current.route.screen != TvScreen.Home) return
         if (tab != TV_RECOMMENDED && tab != TV_POPULAR && tab !in current.regions) return

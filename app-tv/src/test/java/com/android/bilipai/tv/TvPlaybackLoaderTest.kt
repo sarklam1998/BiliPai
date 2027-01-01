@@ -124,4 +124,65 @@ class TvPlaybackLoaderTest {
         assertTrue(cacheableTvStreams(url(200), 100_000))
         assertFalse(cacheableTvStreams(PlayUrlData(), 100_000))
     }
+
+    @Test fun `focused card and direct play share a single transient retry`() = runTest {
+        var attempts = 0
+        val loader = loader(details = {
+            delay(100)
+            if (++attempts == 1) Result.failure(java.io.EOFException()) else Result.success(info)
+        })
+        val focus = async { loader.resolveDetail("BV1", 0, 7) }
+        delay(50)
+        val loaded = loader.load(request, false).getOrThrow()
+        assertEquals(loaded.info, focus.await().getOrThrow())
+        assertEquals(2, attempts)
+        assertEquals(listOf(7L), calls)
+    }
+
+    @Test fun `detail timeout ends in a visible error and next load works in place`() = runTest {
+        var attempts = 0
+        val loader = loader(details = {
+            if (++attempts <= 2) awaitCancellation()
+            Result.success(info)
+        })
+        val error = loader.resolveDetail("BV1", 0, 7).exceptionOrNull()
+        assertTrue(error is java.net.SocketTimeoutException)
+        assertEquals(2, attempts)
+        assertTrue(currentTime < 9000L)
+        assertEquals(info, loader.resolveDetail("BV1", 0, 7).getOrThrow())
+    }
+
+    @Test fun `leaving a card cancels the last waiter without retrying`() = runTest {
+        var attempts = 0
+        var stopped = false
+        val loader = loader(details = {
+            attempts++
+            try { awaitCancellation() } finally { stopped = true }
+        })
+        val focus = async { loader.resolveDetail("BV1", 0, 7) }
+        delay(50)
+        focus.cancel()
+        testScheduler.advanceUntilIdle()
+        assertTrue(stopped)
+        assertEquals(1, attempts)
+    }
+
+    @Test fun `non-network detail errors are returned immediately`() = runTest {
+        var attempts = 0
+        val failure = IllegalStateException("restricted")
+        val loader = loader(details = { attempts++; Result.failure(failure) })
+        val result = loader.resolveDetail("BV1", 0, 7).exceptionOrNull()
+        assertTrue(result is IllegalStateException)
+        assertEquals(failure.message, result?.message)
+        assertEquals(1, attempts)
+        assertEquals(0L, currentTime)
+    }
+
+    @Test fun `stalled stream is bounded and remains retryable`() = runTest {
+        val loader = loader(streams = { if (calls.size == 1) awaitCancellation() else media })
+        val error = loader.load(request, false).exceptionOrNull()
+        assertTrue(error is PlaybackLoadException && error.cause is java.net.SocketTimeoutException)
+        assertEquals(6000L, currentTime)
+        assertEquals(media, loader.load(request, true).getOrThrow().streams)
+    }
 }

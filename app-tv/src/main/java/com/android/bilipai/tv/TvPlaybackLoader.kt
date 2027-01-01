@@ -11,7 +11,14 @@ import com.android.purebilibili.data.repository.HistoryRepository
 import com.android.purebilibili.data.repository.OnDemandRequestCache
 import com.android.purebilibili.data.repository.SharedContentRepository
 import com.android.purebilibili.data.repository.videoPlaybackAccountScope
+import com.android.purebilibili.data.repository.ContentRequestException
+import java.io.IOException
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import retrofit2.HttpException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +32,7 @@ internal const val TV_HISTORY_GRACE_MS = 250L
 
 internal data class TvPlaybackAccount(val scope: String, val generation: Long)
 
+private data class DetailKey(val account: TvPlaybackAccount, val bvid: String, val aid: Long, val cid: Long)
 private data class Part(val account: TvPlaybackAccount, val bvid: String, val cid: Long)
 private data class StreamKey(val part: Part, val quality: Int, val language: String?)
 
@@ -53,6 +61,17 @@ private suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
     Result.failure(failure)
 }
 
+private suspend fun <T : Any> boundedRequest(timeoutMs: Long, block: suspend () -> T): T {
+    return withTimeoutOrNull(timeoutMs) { block() } ?: throw SocketTimeoutException()
+}
+
+private fun Throwable.isTransientDetailError() = when (this) {
+    is IOException -> this !is javax.net.ssl.SSLPeerUnverifiedException
+    is HttpException -> code() in 500..599 || code() == 408
+    is ContentRequestException -> code in setOf(-500, -502, -503, -504)
+    else -> false
+}
+
 /** One owner per TV navigation stack. A prefetch never creates a player or reports progress. */
 internal class TvPlaybackLoader(
     scope: CoroutineScope,
@@ -70,6 +89,9 @@ internal class TvPlaybackLoader(
     nowMs: () -> Long = System::currentTimeMillis,
 ) {
     private val requests = CoroutineScope(scope.coroutineContext + io)
+    // Share the retry budget between the focused card and the foreground request.
+    // The only persistent detail cache is the account-scoped one in core-data.
+    private val details = OnDemandRequestCache<DetailKey, Result<ViewInfo>>(1, 0L, requests)
     private val streams = OnDemandRequestCache<StreamKey, Result<PlayUrlData>>(
         6, STREAM_TTL_MS, requests, canCache = { it.getOrNull()?.let { data -> cacheableTvStreams(data, nowMs()) } == true },
     )
@@ -81,9 +103,34 @@ internal class TvPlaybackLoader(
         positions.clearCompleted()
     }
 
+    suspend fun invalidateDetail(bvid: String, aid: Long, cid: Long) = withContext(io) {
+        details.invalidate(DetailKey(account(), bvid, aid, cid))
+        SharedContentRepository.invalidateDetail(bvid, aid)
+    }
+
+    suspend fun resolveDetail(bvid: String, aid: Long, cid: Long, force: Boolean = false): Result<ViewInfo> = withContext(io) {
+        if (force) invalidateDetail(bvid, aid, cid)
+        val key = DetailKey(account(), bvid, aid, cid)
+        details.getOrLoad(key) {
+            suspend fun read(timeout: Long) = attempt {
+                val info = boundedRequest(timeout) { detail(bvid, aid, cid).getOrThrow() }
+                check(key.account == account()) { "Playback account changed" }
+                info
+            }
+            val first = read(3_500L)
+            if (first.exceptionOrNull()?.isTransientDetailError() == true) {
+                delay(150)
+                currentCoroutineContext().ensureActive()
+                if (account() == key.account) read(5_000L) else first
+            } else first
+        }
+    }
+
     private suspend fun fetch(key: StreamKey): PlayUrlData = streams.getOrLoad(key) {
         attempt {
-            val data = stream(key.part.bvid, key.part.cid, key.quality, key.language)
+            val data = boundedRequest(6_000L) {
+                stream(key.part.bvid, key.part.cid, key.quality, key.language)
+            }
             check(key.part.account == account()) { "Playback account changed" }
             data
         }
@@ -114,7 +161,7 @@ internal class TvPlaybackLoader(
                 val early = if (!refresh && request.bvid.startsWith("BV", true) && knownCid > 0) {
                     async { attempt { fetch(key(guessed)) } }
                 } else null
-                val info = detail(request.bvid, request.aid, request.cid).getOrThrow()
+                val info = resolveDetail(request.bvid, request.aid, request.cid).getOrThrow()
                 val part = Part(owner, info.bvid, info.cid)
                 if (part != guessed) early?.cancel()
                 if (refresh) streams.invalidate(key(part))

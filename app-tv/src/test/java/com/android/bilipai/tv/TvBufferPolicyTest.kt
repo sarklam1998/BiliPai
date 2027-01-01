@@ -9,7 +9,8 @@ class TvBufferPolicyTest {
     @Test fun `reserve stays ahead of the restart threshold without large back buffers`() {
         for (low in listOf(false, true)) for (mobile in listOf(false, true)) {
             val policy = TvBufferPolicy(low, mobile)
-            assertTrue(policy.startMs in 1000 until policy.restartMs)
+            assertEquals(if (mobile) 1000 else 700, policy.startMs)
+            assertEquals(if (mobile) 2200 else 1400, policy.restartMs)
             assertTrue(policy.restartMs * 2 < policy.minMs)
             assertTrue(policy.minMs < policy.maxMs)
             assertTrue(policy.backMs <= 3000)
