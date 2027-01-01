@@ -18,6 +18,7 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
+import androidx.annotation.RequiresApi
 import com.android.purebilibili.danmaku.engine.pinnedDisplayRefreshRateHz
 import com.android.purebilibili.danmaku.engine.DanmakuFrameRateVote
 import com.android.purebilibili.danmaku.engine.resolveDanmakuFrameRateVote
@@ -27,10 +28,10 @@ import com.bytedance.danmaku.render.engine.control.DanmakuController
 private const val PLAYBACK_ANCHOR_SYNC_INTERVAL_MS = 500L
 
 /**
- * Independent hardware-accelerated SurfaceView danmaku host.
+ * Independent SurfaceView danmaku host.
  *
  * Renders on a dedicated `HandlerThread` driven by that thread's own `Choreographer`,
- * submitting directly onto its media-overlay Surface via `holder.lockHardwareCanvas()`.
+ * drawing onto the overlay with a hardware canvas on API 26+ and a software canvas on 24–25.
  * This decouples both danmaku typesetting/drawing and RenderThread buffer submission from the
  * main Compose UI thread while preserving Android 11+ SurfaceFlinger / LTPO frame-rate hints.
  */
@@ -294,6 +295,7 @@ internal class DanmakuSurfaceView @JvmOverloads constructor(
      * 锁定的目标用「至少」卡住下限，不再用精确约数把屏幕从高刷拉下来。
      * 停在 60Hz 还是最高档由窗口显示模式决定。热档 30Hz 不锁定。
      */
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun surfaceFrameRateCompatibility(targetHz: Float): Int {
         return when (
             resolveDanmakuFrameRateVote(
@@ -304,7 +306,11 @@ internal class DanmakuSurfaceView @JvmOverloads constructor(
         ) {
             DanmakuFrameRateVote.DEFAULT -> Surface.FRAME_RATE_COMPATIBILITY_DEFAULT
             DanmakuFrameRateVote.EXACT -> Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE
-            DanmakuFrameRateVote.AT_LEAST -> Surface.FRAME_RATE_COMPATIBILITY_AT_LEAST
+            DanmakuFrameRateVote.AT_LEAST -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                Surface.FRAME_RATE_COMPATIBILITY_AT_LEAST
+            } else {
+                Surface.FRAME_RATE_COMPATIBILITY_DEFAULT
+            }
         }
     }
 
@@ -315,7 +321,8 @@ internal class DanmakuSurfaceView @JvmOverloads constructor(
             val surface = holder.surface ?: return
             if (!surface.isValid) return
             val canvas = try {
-                holder.lockHardwareCanvas()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) holder.lockHardwareCanvas()
+                else holder.lockCanvas()
             } catch (_: Throwable) {
                 null
             } ?: return
