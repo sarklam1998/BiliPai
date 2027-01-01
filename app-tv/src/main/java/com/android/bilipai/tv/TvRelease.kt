@@ -52,12 +52,19 @@ internal fun tvReleaseMetadata(body: String): JsonObject? {
 
 private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
 
-private fun parseRelease(release: JsonObject): TvRelease? {
+private fun parseRelease(release: JsonObject, includeBeta: Boolean): TvRelease? {
     if (release.text("draft") != "false") return null
     val tag = release.text("tag_name")?.takeIf(tagPattern::matches) ?: return null
     val metadata = tvReleaseMetadata(release.text("body") ?: return null) ?: return null
     if (metadata.text("appId") != TV_APP_ID) return null
     val version = metadata.text("versionName") ?: return null
+    // Older Beta builds were published without GitHub's prerelease flag.
+    val isBeta = version.contains("-beta", ignoreCase = true)
+    if (isBeta) {
+        if (!includeBeta) return null
+    } else if ('-' in version || release.text("prerelease") != "false") {
+        return null
+    }
     val code = metadata.text("versionCode")?.toLongOrNull()?.takeIf { it in 1..2_100_000_000L } ?: return null
     val artifact = (metadata["artifacts"] as? JsonArray)?.filterIsInstance<JsonObject>()
         ?.singleOrNull { it.text("name") == TV_APK } ?: return null
@@ -72,9 +79,11 @@ private fun parseRelease(release: JsonObject): TvRelease? {
     return TvRelease(version, code, tag, size, digest.lowercase())
 }
 
-internal fun latestTvRelease(json: String, localVersion: String, localCode: Long): TvRelease? =
+internal fun latestTvRelease(
+    json: String, localVersion: String, localCode: Long, includeBeta: Boolean = false,
+): TvRelease? =
     Json.parseToJsonElement(json).jsonArray.filterIsInstance<JsonObject>()
-        .mapNotNull(::parseRelease)
+        .mapNotNull { parseRelease(it, includeBeta) }
         .filter { it.newerThan(localVersion, localCode) }
         .maxByOrNull { it.code }
 

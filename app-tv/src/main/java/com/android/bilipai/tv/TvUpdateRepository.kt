@@ -85,12 +85,12 @@ internal object TvUpdateRepository {
             })
         }
 
-    suspend fun check(context: Context, source: TvUpdateSource): TvRelease? = withContext(Dispatchers.IO) {
+    suspend fun check(context: Context, source: TvUpdateSource, includeBeta: Boolean): TvRelease? = withContext(Dispatchers.IO) {
         val local = context.packageManager.getPackageInfo(context.packageName, 0)
         request(source.releasesUrl, apk = false) { response ->
             val body = response.body
             if (body.contentLength() > MAX_JSON || body.source().request(MAX_JSON + 1)) throw IOException()
-            latestTvRelease(body.string(), local.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(local))
+            latestTvRelease(body.string(), local.versionName.orEmpty(), PackageInfoCompat.getLongVersionCode(local), includeBeta)
         }
     }
 

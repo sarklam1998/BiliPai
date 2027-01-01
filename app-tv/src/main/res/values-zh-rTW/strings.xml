@@ -355,6 +355,7 @@
     <string name="tv_next_related">%1$d 秒後播放 · %2$s（按返回取消）</string>
     <string name="tv_update_direct">GitHub 直連</string>
     <string name="tv_update_source">更新來源</string>
+    <string name="tv_update_include_beta">檢查 Beta 版</string>
     <string name="tv_update_source_format">更新來源 · %1$s</string>
     <string name="tv_update_package">%1$s · arm64 · %2$.1f MiB</string>
     <string name="tv_update_progress">下載中 %1$d%% · %2$.1f / %3$.1f MiB</string>

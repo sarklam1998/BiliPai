@@ -18,6 +18,7 @@ internal enum class TvUpdatePhase { Idle, Checking, Current, Available, Download
 
 internal data class TvUpdateState(
     val source: TvUpdateSource,
+    val includeBeta: Boolean,
     val phase: TvUpdatePhase = TvUpdatePhase.Idle,
     val release: TvRelease? = null,
     val bytes: Long = 0L,
@@ -31,7 +32,7 @@ internal data class TvUpdateState(
 /** Activity scoped so switching TV pages never restarts a transfer or a startup check. */
 internal class TvUpdateViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = TvPreferences(application)
-    private val mutable = MutableStateFlow(TvUpdateState(prefs.updateSource))
+    private val mutable = MutableStateFlow(TvUpdateState(prefs.updateSource, prefs.includeBetaUpdates))
     val state = mutable.asStateFlow()
     private var task: Job? = null
 
@@ -41,17 +42,27 @@ internal class TvUpdateViewModel(application: Application) : AndroidViewModel(ap
         if (source == mutable.value.source || mutable.value.phase == TvUpdatePhase.Downloading) return
         task?.cancel()
         prefs.updateSource = source
-        mutable.value = TvUpdateState(source)
+        mutable.value = TvUpdateState(source, mutable.value.includeBeta)
+    }
+
+    fun toggleBeta() {
+        val current = mutable.value
+        if (current.phase == TvUpdatePhase.Downloading) return
+        task?.cancel()
+        prefs.includeBetaUpdates = !current.includeBeta
+        mutable.value = TvUpdateState(current.source, !current.includeBeta)
+        check()
     }
 
     fun check() {
         val current = mutable.value
         if (current.busy) return
-        mutable.value = TvUpdateState(current.source, TvUpdatePhase.Checking)
+        val checking = TvUpdateState(current.source, current.includeBeta, TvUpdatePhase.Checking)
+        mutable.value = checking
         task = viewModelScope.launch {
             try {
                 val app = getApplication<Application>()
-                val release = TvUpdateRepository.check(app, current.source)
+                val release = TvUpdateRepository.check(app, current.source, current.includeBeta)
                 val phase = when {
                     release == null -> TvUpdatePhase.Current
                     withContext(Dispatchers.IO) {
@@ -61,12 +72,12 @@ internal class TvUpdateViewModel(application: Application) : AndroidViewModel(ap
                     else -> TvUpdatePhase.Available
                 }
                 ensureActive()
-                mutable.value = TvUpdateState(current.source, phase, release, dialog = release != null)
+                mutable.value = checking.copy(phase = phase, release = release, dialog = release != null)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 ensureActive()
-                mutable.value = TvUpdateState(current.source, TvUpdatePhase.Failed, error = R.string.tv_update_check_failed)
+                mutable.value = checking.copy(phase = TvUpdatePhase.Failed, error = R.string.tv_update_check_failed)
             }
         }
     }

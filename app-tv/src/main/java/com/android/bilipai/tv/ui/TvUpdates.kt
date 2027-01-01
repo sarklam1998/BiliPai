@@ -14,6 +14,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -56,6 +61,13 @@ internal fun TvUpdateSettings(model: TvUpdateViewModel = viewModel()) {
             TvUpdateSource.entries.map { it to it.label() },
             onDismiss = { chooseSource = false; sourceFocus.requestFocus() },
             onChoose = model::select, selectedValue = state.source)
+    }
+    TvAppButton(model::toggleBeta, row.semantics {
+        role = Role.Switch
+        toggleableState = ToggleableState(state.includeBeta)
+    }, enabled = state.phase != TvUpdatePhase.Downloading) {
+        Text(stringResource(R.string.tv_update_include_beta) + "  " +
+            stringResource(if (state.includeBeta) R.string.tv_state_on else R.string.tv_state_off))
     }
     TvAppButton(model::check, row, isLoading = state.busy) { Text(stringResource(R.string.tv_action_check_update)) }
     if (state.phase == TvUpdatePhase.Current) Text(stringResource(R.string.tv_update_none))

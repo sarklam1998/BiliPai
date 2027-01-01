@@ -9,6 +9,9 @@ class TvPreferences(context: Context) {
     var updateSource: TvUpdateSource
         get() = TvUpdateSource.saved(prefs.getString("update_source", null))
         set(value) { prefs.edit().putString("update_source", value.host).apply() }
+    var includeBetaUpdates: Boolean
+        get() = prefs.getBoolean("include_beta_updates", false)
+        set(value) { prefs.edit().putBoolean("include_beta_updates", value).apply() }
     var reduceMotion: Boolean
         get() = prefs.getBoolean("reduce_motion", false)
         set(value) { prefs.edit().putBoolean("reduce_motion", value).apply() }
