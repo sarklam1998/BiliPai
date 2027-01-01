@@ -95,7 +95,6 @@
     <string name="tv_confirm_send">送出</string>
     <string name="tv_comment_actions">留言操作</string>
     <string name="tv_comment_more_hint">長按確認鍵按讚或回覆</string>
-    <string name="tv_comment_read">檢視留言</string>
     <string name="tv_unlike">取消讚</string>
     <string name="tv_empty_message">請輸入內容</string>
     <string name="tv_jump_creator">查看 UP 主</string>

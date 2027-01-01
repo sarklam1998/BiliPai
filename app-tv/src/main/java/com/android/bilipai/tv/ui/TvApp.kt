@@ -175,7 +175,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                     }
                     TvScreen.Login -> TvLoginContent(pageState, contentFocus, viewModel::refreshQr, viewModel::signOut)
                     TvScreen.Comments -> TvCommentsContent(pageState, contentFocus, viewModel,
-                        modifier = Modifier.fillMaxSize().padding(20.dp))
+                        modifier = Modifier.fillMaxSize())
                     TvScreen.Settings -> {
                         val activityContext = androidx.compose.ui.platform.LocalContext.current
                         TvSettingsContent(pageState, contentFocus, viewModel::updateQuality,

@@ -2,7 +2,15 @@
 
 package com.android.bilipai.tv.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import com.android.bilipai.tv.TvReplyTarget
+import com.android.bilipai.tv.replyTarget
 import com.android.bilipai.tv.R
 import android.view.KeyEvent
 import androidx.compose.foundation.background
@@ -59,8 +67,6 @@ import com.android.bilipai.tv.TvSubRepliesState
 import com.android.bilipai.tv.TvUiState
 import com.android.bilipai.tv.ui.components.TvAppButton
 import com.android.bilipai.tv.ui.components.TvAppCard
-import com.android.bilipai.tv.ui.components.TvNavigationItem
-import com.android.bilipai.tv.ui.components.TvSkeletonGrid
 import com.android.bilipai.tv.ui.components.TvStateFeedback
 import com.android.purebilibili.core.ui.AppSpacingTokens
 import com.android.purebilibili.core.ui.ContainerLevel
@@ -79,78 +85,102 @@ import com.android.purebilibili.data.repository.resolveCommentRenderableEmoteKey
 import com.android.purebilibili.data.repository.resolveCommentSinglePictureAspectRatio
 import kotlinx.coroutines.flow.first
 
-/**
- * TV 评论阅读（只读第一阶段）：排序切换、主评论分页、长评展开与楼中楼面板。
- * 焦点恢复沿用目录页约定：以稳定 rpid 记录最后聚焦行，返回详情或关闭面板后回到原行。
- */
+/** Keep the video visible while switching between the discussion and a thread. */
 @Composable
 internal fun TvCommentsContent(
-    state: TvUiState,
-    requester: FocusRequester,
-    model: TvAppViewModel,
-    modifier: Modifier = Modifier,
+    state: TvUiState, requester: FocusRequester, model: TvAppViewModel, modifier: Modifier = Modifier,
 ) {
     val comments = state.comments
-    var sortDialog by rememberSaveable(state.route.key) { mutableStateOf(false) }
-    // 楼中楼面板关闭（动画结束、面板移除）后，恢复打开它的评论行焦点。
-    var subClosedTick by remember { mutableStateOf(0) }
-    var hadSub by remember { mutableStateOf(false) }
-    LaunchedEffect(comments.sub) {
-        if (comments.sub != null) hadSub = true
-        else if (hadSub) { hadSub = false; subClosedTick++ }
-    }
-    // 图片查看器：由无回复评论行的确认键或楼中楼面板入口打开，返回/确认关闭。
-    var pictureViewer by remember(state.route.key) { mutableStateOf<List<ReplyPicture>?>(null) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Large)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            val context = androidx.compose.ui.platform.LocalContext.current
-            val commentsTitle = stringResource(R.string.tv_comments_title)
-            Text(
-                buildString {
-                    append(commentsTitle)
-                    if (comments.count > 0) append(" · ${tvFormatStat(context, comments.count.toLong())}")
-                },
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.weight(1f),
-            )
-            TvAppButton(onClick = { sortDialog = true }, modifier = Modifier.testTag("tv-comments-sort")) {
-                Text(stringResource(R.string.tv_sort_label_format, stringResource(if (comments.sortMode == CommentGrpcRepository.MODE_TIME) R.string.tv_comments_sort_latest else R.string.tv_comments_sort_hot)))
+    val thread = comments.sub
+    val interactive = LocalTvInteractive.current
+    var sortDialog by remember { mutableStateOf(false) }
+    var actions by remember { mutableStateOf<ReplyItem?>(null) }
+    var writing by remember { mutableStateOf<TvReplyTarget?>(null) }
+    var pictureViewer by remember { mutableStateOf<List<ReplyPicture>?>(null) }
+    val width = LocalConfiguration.current.screenWidthDp
+    val panel by animateDpAsState(
+        if (thread == null) 350.dp else (width * .3f).coerceIn(350f, 450f).dp,
+        tween(if (LocalTvReduceMotion.current) 0 else 200), label = "comments-width")
+    BackHandler(enabled = interactive && thread != null) { model.closeSubReplies() }
+    Row(modifier) {
+        Column(Modifier.weight(1f).fillMaxHeight().padding(36.dp), verticalArrangement = Arrangement.Center) {
+            state.detail?.let { info ->
+                AsyncImage(FormatUtils.fixImageUrl(info.pic), null, Modifier.widthIn(max = 260.dp)
+                    .fillMaxWidth().aspectRatio(1.6f).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Crop)
+                Text(info.owner.name, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+            }
+            Text(state.route.label, Modifier.padding(top = 8.dp), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleLarge)
+        }
+        Column(Modifier.width(panel).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (thread != null) {
+                TvSubRepliesPanel(thread, requester, model::loadMoreSubReplies, { model.openSubReplies(thread.root) },
+                    model::closeSubReplies, { pictureViewer = it }, { actions = it })
+            } else {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Text(stringResource(R.string.tv_comments_title) +
+                    if (comments.count > 0) " · ${tvFormatStat(context, comments.count.toLong())}" else "",
+                    style = MaterialTheme.typography.titleLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TvAppButton({ if (model.canComposeComment()) writing = TvReplyTarget() },
+                        Modifier.focusRequester(requester).testTag("tv-post-comment"),
+                        isLoading = state.actionBusy) { Text(stringResource(R.string.tv_publish)) }
+                    TvAppButton({ sortDialog = true }, Modifier.testTag("tv-comments-sort")) {
+                        Text(stringResource(if (comments.sortMode == CommentGrpcRepository.MODE_TIME)
+                            R.string.tv_comments_sort_latest else R.string.tv_comments_sort_hot))
+                    }
+                }
+                Text(stringResource(R.string.tv_comment_more_hint), style = MaterialTheme.typography.labelMedium)
+                val retry = remember { FocusRequester() }
+                when {
+                    comments.items.isNotEmpty() -> TvCommentList(comments, model,
+                        onOpenPictures = { pictureViewer = it }, onActions = { actions = it }, modifier = Modifier.weight(1f))
+                    comments.loading -> {
+                        Text(stringResource(R.string.tv_loading))
+                        LaunchedEffect(interactive) { if (interactive) requester.requestFocus() }
+                    }
+                    comments.error != null -> TvStateFeedback(comments.error,
+                        stringResource(R.string.tv_action_retry), model::refreshComments, retry, Modifier.weight(1f))
+                    else -> TvStateFeedback(stringResource(R.string.tv_comments_empty),
+                        stringResource(R.string.tv_action_refresh), model::refreshComments, retry, Modifier.weight(1f))
+                }
             }
         }
-        when {
-            comments.items.isEmpty() && comments.loading -> TvSkeletonGrid(Modifier.weight(1f))
-            comments.items.isEmpty() && comments.error != null -> TvStateFeedback(
-                comments.error,
-                stringResource(R.string.tv_action_retry), model::refreshComments, requester, Modifier.weight(1f))
-            comments.items.isEmpty() && !comments.loading -> TvStateFeedback(
-                stringResource(R.string.tv_comments_empty),
-                stringResource(R.string.tv_action_refresh), model::refreshComments, requester, Modifier.weight(1f))
-            else -> TvCommentList(comments, model, subClosedTick, onOpenPictures = { pictureViewer = it }, Modifier.weight(1f))
-        }
     }
-    if (pictureViewer != null) TvCommentPictureViewer(pictureViewer!!, onDismiss = { pictureViewer = null })
+    pictureViewer?.let { TvCommentPictureViewer(it) { pictureViewer = null } }
     if (sortDialog) TvChoiceDialog(
         stringResource(R.string.tv_comments_sort_dialog_title),
-        listOf(CommentGrpcRepository.MODE_HOT to stringResource(R.string.tv_comments_sort_hot), CommentGrpcRepository.MODE_TIME to stringResource(R.string.tv_comments_sort_latest)),
-        onDismiss = { sortDialog = false },
-        onChoose = { sortDialog = false; model.switchCommentSort(it) },
-        selectedValue = comments.sortMode,
+        listOf(CommentGrpcRepository.MODE_HOT to stringResource(R.string.tv_comments_sort_hot),
+            CommentGrpcRepository.MODE_TIME to stringResource(R.string.tv_comments_sort_latest)),
+        { sortDialog = false }, { sortDialog = false; model.switchCommentSort(it) }, comments.sortMode,
     )
-    if (comments.sub != null) {
-        val sub = comments.sub
-        TvSubRepliesDialog(
-            sub,
-            onLoadMore = model::loadMoreSubReplies,
-            onRetry = { model.openSubReplies(sub.root) },
-            onDismiss = model::closeSubReplies,
-            onOpenPictures = { pictureViewer = it },
+    actions?.let { item ->
+        val options = listOfNotNull(
+            "like" to stringResource(if (item.action == 1) R.string.tv_unlike else R.string.tv_action_like),
+            "reply" to stringResource(R.string.tv_submit_reply),
+            if (item.mid > 0) "creator" to stringResource(R.string.tv_jump_creator) else null,
+            if (!item.content.pictures.isNullOrEmpty()) "pictures" to stringResource(R.string.tv_comment_view_pictures) else null,
         )
+        TvChoiceDialog(stringResource(R.string.tv_comment_actions), options, { actions = null }, { choice ->
+            actions = null
+            when (choice) {
+                "like" -> model.toggleCommentLike(item)
+                "reply" -> if (model.canComposeComment()) writing = item.replyTarget(thread?.root?.rpid)
+                "creator" -> model.openSpace(item.mid, item.member.uname)
+                "pictures" -> pictureViewer = item.content.pictures
+            }
+        })
+    }
+    writing?.let { target ->
+        val title = stringResource(if (target.parent == 0L) R.string.tv_publish else R.string.tv_submit_reply)
+        TvTextEditor(title, "", { model.postComment(it, target) }, { writing = null }, comment = true)
     }
 }
 
 @Composable
-private fun TvCommentList(comments: TvCommentsState, model: TvAppViewModel, subClosedTick: Int,
-    onOpenPictures: (List<ReplyPicture>) -> Unit, modifier: Modifier = Modifier) {
+private fun TvCommentList(comments: TvCommentsState, model: TvAppViewModel,
+    onOpenPictures: (List<ReplyPicture>) -> Unit, onActions: (ReplyItem) -> Unit, modifier: Modifier = Modifier) {
     val interactive = LocalTvInteractive.current
     val listState = rememberLazyListState()
     val latestLoadMore by rememberUpdatedState(model::loadMoreComments)
@@ -177,7 +207,7 @@ private fun TvCommentList(comments: TvCommentsState, model: TvAppViewModel, subC
                 reply = reply,
                 initialFocus = comments.focusedRpid == null && index == 0,
                 restoreFocus = comments.focusedRpid != null && index == restoreIndex,
-                restoreTick = subClosedTick,
+                onActions = { onActions(reply) },
                 onOpenSubReplies = { model.openSubReplies(reply) },
                 onOpenPictures = onOpenPictures,
                 onFocused = { model.focusComment(reply.rpid) },
@@ -205,7 +235,8 @@ private fun TvCommentList(comments: TvCommentsState, model: TvAppViewModel, subC
         }
     }
     // 接近末行自动分页：不设按钮、不抢焦点；失败后由错误行的「重试」恢复。
-    LaunchedEffect(listState, comments.hasMore, comments.loading) {
+    LaunchedEffect(listState, comments.hasMore, comments.loading, comments.error) {
+        if (comments.loading || !comments.hasMore || comments.error != null) return@LaunchedEffect
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index to listState.layoutInfo.totalItemsCount }
             .first { (last, total) -> total > 0 && (last ?: -1) >= total - 3 }
         if (interactive) latestLoadMore()
@@ -217,7 +248,7 @@ private fun TvCommentRow(
     reply: ReplyItem,
     initialFocus: Boolean,
     restoreFocus: Boolean,
-    restoreTick: Int,
+    onActions: () -> Unit,
     onOpenSubReplies: () -> Unit,
     onOpenPictures: (List<ReplyPicture>) -> Unit,
     onFocused: () -> Unit,
@@ -225,13 +256,14 @@ private fun TvCommentRow(
     val interactive = LocalTvInteractive.current
     val requester = remember(reply.rpid) { FocusRequester() }
     if (initialFocus || restoreFocus) {
-        LaunchedEffect(requester, interactive, restoreTick) { if (interactive) requester.requestFocus() }
+        LaunchedEffect(requester, interactive) { if (interactive) requester.requestFocus() }
     }
     val replyCount = maxOf(reply.rcount, reply.count)
     val pictures = reply.content.pictures.orEmpty()
     var expanded by rememberSaveable(reply.rpid) { mutableStateOf(false) }
     var textOverflowed by remember(reply.rpid) { mutableStateOf(false) }
     TvAppCard(
+        onLongClick = onActions,
         // 确认键按内容优先级响应：回复 > 展开溢出的长评 > 图片查看 > 展开收起；
         // 带图评论展开后确认键转为打开图片查看器，收起能力让位（面板内可完整阅读）。
         onClick = {
@@ -268,7 +300,8 @@ private fun TvCommentRow(
                     Text(stringResource(R.string.tv_comment_picture_count, pictures.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
                 Text(stringResource(R.string.tv_comment_likes_count, tvFormatStat(context, reply.like.toLong())),
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (reply.action == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 if (replyCount > 0) {
                     Text(stringResource(R.string.tv_comment_replies_count, tvFormatStat(context, replyCount.toLong())),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -395,7 +428,7 @@ private fun TvCommentPictures(pictures: List<ReplyPicture>) {
                             model = url,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(120.dp)
+                            modifier = Modifier.weight(1f).aspectRatio(1f)
                                 .clip(TvUiTokens.shape(ContainerLevel.Field))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
@@ -408,66 +441,43 @@ private fun TvCommentPictures(pictures: List<ReplyPicture>) {
 
 /** 楼中楼面板：根评论置顶完整展示，回复分页追加；关闭后由评论页恢复原行焦点。 */
 @Composable
-private fun TvSubRepliesDialog(
-    sub: TvSubRepliesState,
-    onLoadMore: () -> Unit,
-    onRetry: () -> Unit,
-    onDismiss: () -> Unit,
-    onOpenPictures: (List<ReplyPicture>) -> Unit = {},
+private fun androidx.compose.foundation.layout.ColumnScope.TvSubRepliesPanel(
+    sub: TvSubRepliesState, requester: FocusRequester, onLoadMore: () -> Unit, onRetry: () -> Unit,
+    onDismiss: () -> Unit, onOpenPictures: (List<ReplyPicture>) -> Unit, onActions: (ReplyItem) -> Unit,
 ) {
     val listState = rememberLazyListState()
     val latestLoadMore by rememberUpdatedState(onLoadMore)
-    val rootPictures = sub.root.content.pictures.orEmpty()
-    TvDialogFrame(onDismiss) { dismiss ->
-        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().heightIn(max = 560.dp)
-            .tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated)
-            .padding(TvUiTokens.pagePadding),
-            verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Medium)) {
-            Text(stringResource(R.string.tv_sub_replies_title_format, tvFormatStat(androidx.compose.ui.platform.LocalContext.current, sub.totalCount.toLong())), style = MaterialTheme.typography.titleLarge)
-            when {
-                sub.loading && sub.items.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.tv_sub_replies_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                sub.error != null && sub.items.isEmpty() -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(sub.error, color = MaterialTheme.colorScheme.error)
-                    TvAppButton(onClick = onRetry) { Text(stringResource(R.string.tv_action_retry)) }
-                }
-                else -> {
-                    LazyColumn(state = listState, modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Small)) {
-                        item(key = "root", contentType = "tv_reply_root") { TvCommentBody(sub.root) }
-                        itemsIndexed(sub.items, key = { _, reply -> reply.rpid }, contentType = { _, _ -> "tv_reply" }) { _, reply ->
-                            TvCommentBody(reply, compact = true)
-                        }
-                        if (sub.error != null) {
-                            item {
-                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    Text(sub.error, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-                                    TvAppButton(onClick = onRetry) { Text(stringResource(R.string.tv_action_retry)) }
-                                }
-                            }
-                        } else if (!sub.isEnd) {
-                            item {
-                                Box(Modifier.fillMaxWidth().padding(vertical = AppSpacingTokens.Small), contentAlignment = Alignment.Center) {
-                                    Text(stringResource(if (sub.loading) R.string.tv_loading else R.string.tv_load_more_scroll_up),
-                                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                    LaunchedEffect(listState, sub.isEnd, sub.loading) {
-                        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index to listState.layoutInfo.totalItemsCount }
-                            .first { (last, total) -> total > 0 && (last ?: -1) >= total - 3 }
-                        latestLoadMore()
-                    }
+    val interactive = LocalTvInteractive.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Text(stringResource(R.string.tv_sub_replies_title_format, tvFormatStat(context, sub.totalCount.toLong())),
+        style = MaterialTheme.typography.titleLarge)
+    LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(sub.items.size + 1, key = { if (it == 0) "root" else sub.items[it - 1].rpid }) { index ->
+            val item = if (index == 0) sub.root else sub.items[index - 1]
+            TvAppCard(onClick = {
+                val pictures = item.content.pictures.orEmpty()
+                if (pictures.isNotEmpty()) onOpenPictures(pictures) else onActions(item)
+            }, onLongClick = { onActions(item) }, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(8.dp)) {
+                    TvCommentBody(item, compact = index > 0)
+                    Text(stringResource(R.string.tv_comment_likes_count, tvFormatStat(context, item.like.toLong())),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (item.action == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (rootPictures.isNotEmpty()) TvNavigationItem(selected = false,
-                onClick = { onOpenPictures(rootPictures) }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.tv_view_root_pictures_format, rootPictures.size))
-            }
-            TvAppButton(onClick = dismiss) { Text(stringResource(R.string.tv_action_close)) }
         }
+        if (sub.error != null) item {
+            Text(sub.error, color = MaterialTheme.colorScheme.error)
+            TvAppButton(onRetry) { Text(stringResource(R.string.tv_action_retry)) }
+        } else if (sub.loading) item { Text(stringResource(R.string.tv_sub_replies_loading)) }
+    }
+    TvAppButton(onDismiss, Modifier.focusRequester(requester)) { Text(stringResource(R.string.tv_action_close)) }
+    LaunchedEffect(interactive) { if (interactive) requester.requestFocus() }
+    LaunchedEffect(listState, sub.isEnd, sub.loading, sub.error, sub.page) {
+        if (!interactive || sub.isEnd || sub.loading || sub.error != null) return@LaunchedEffect
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+            .first { it != null && it >= sub.items.size - 2 }
+        latestLoadMore()
     }
 }
 

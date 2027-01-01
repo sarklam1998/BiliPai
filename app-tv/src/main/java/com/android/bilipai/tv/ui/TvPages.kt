@@ -283,7 +283,7 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
                     R.string.tv_filter_danmaku to filters.danmaku)
                 fields.forEach { (id, value) -> TvSetting(id, value = value) { filterEditor = id } }
                 filterEditor?.let { id ->
-                    TvFilterEditor(stringResource(id), fields.getValue(id), { value ->
+                    TvTextEditor(stringResource(id), fields.getValue(id), { value ->
                         onFilters(when (id) {
                             R.string.tv_filter_titles -> filters.copy(titles = value)
                             R.string.tv_filter_creators -> filters.copy(creators = value)
@@ -427,7 +427,11 @@ internal fun TvDialogFrame(onDismiss: () -> Unit, content: @Composable (dismiss:
 
 
 @Composable
-private fun TvFilterEditor(title: String, initial: String, save: (String) -> Unit, close: () -> Unit) {
+internal fun TvTextEditor(
+    title: String, initial: String, save: (String) -> Unit, close: () -> Unit,
+    comment: Boolean = false,
+) {
+    var invalid by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(initial) }
     val input = remember { FocusRequester() }
     val saveFocus = remember { FocusRequester() }
@@ -438,8 +442,10 @@ private fun TvFilterEditor(title: String, initial: String, save: (String) -> Uni
             .tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated)
             .padding(TvUiTokens.pagePadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.tv_filter_hint))
-            BasicTextField(draft, { draft = it.take(500) }, singleLine = true, readOnly = !interactive,
+            if (!comment) Text(stringResource(R.string.tv_filter_hint))
+            if (invalid) Text(stringResource(R.string.tv_empty_message), color = MaterialTheme.colorScheme.error)
+            BasicTextField(draft, { draft = it.take(500); invalid = false }, singleLine = !comment,
+                maxLines = if (comment) 4 else 1, readOnly = !interactive,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -462,12 +468,20 @@ private fun TvFilterEditor(title: String, initial: String, save: (String) -> Uni
                         }
                     }
                     .tvPanel(TvUiTokens.shape(ContainerLevel.Card)).padding(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                TvAppButton({ save(draft.trim()); dismiss() }, Modifier.focusRequester(saveFocus)) {
-                    Text(stringResource(R.string.tv_action_save))
-                }
-                TvAppButton({ draft = ""; input.requestFocus() }) { Text(stringResource(R.string.tv_action_clear_search)) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+                if (!comment) TvAppButton({ draft = ""; input.requestFocus() }) { Text(stringResource(R.string.tv_action_clear_search)) }
                 TvAppButton(dismiss) { Text(stringResource(R.string.tv_action_cancel)) }
+                TvAppButton({
+                    if (comment && draft.isBlank()) {
+                        invalid = true
+                        input.requestFocus()
+                    } else {
+                        save(draft.trim())
+                        dismiss()
+                    }
+                }, Modifier.focusRequester(saveFocus)) {
+                    Text(stringResource(if (comment) R.string.tv_confirm_send else R.string.tv_action_save))
+                }
             }
             LaunchedEffect(interactive) { if (interactive) input.requestFocus() }
         }

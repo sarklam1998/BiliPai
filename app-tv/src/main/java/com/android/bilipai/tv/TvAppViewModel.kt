@@ -127,7 +127,7 @@ internal val TvCatalogState.canAppend: Boolean
 enum class QrPhase { Loading, Waiting, Scanned, Expired, Success, Failed }
 data class TvQrState(val phase: QrPhase = QrPhase.Loading, val bitmap: Bitmap? = null, val error: String? = null)
 
-/** TV 评论阅读（只读第一阶段）：主评论分页、排序切换与楼中楼面板状态，按详情路由键缓存。 */
+/** TV 评论和互动：主评论分页、排序切换与楼中楼面板状态，按详情路由键缓存。 */
 data class TvCommentsState(
     val loading: Boolean = false,
     val error: String? = null,
@@ -286,7 +286,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         if (route == mutableState.value.route) return
         contentJob?.cancel(); qrJob?.cancel(); commentsJob?.cancel(); revision++
         catalogs[mutableState.value.route.key] = mutableState.value.catalog.copy(loading = false)
-        if (mutableState.value.route.screen == TvScreen.Comments) commentsStates[mutableState.value.route.key] = mutableState.value.comments
+        if (mutableState.value.route.screen == TvScreen.Comments) commentsStates[mutableState.value.route.key] = mutableState.value.comments.copy(loading = false, sub = null)
         if (root) { stack.clear(); stack.add(route) } else stack.add(route)
         savedState["routes"] = Json.encodeToString(stack.toList())
         mutableState.update { it.copy(route = route, rootScreen = stack.first().screen, catalog = catalogs[route.key] ?: TvCatalogState(regionTid = it.regions.first()),
@@ -308,7 +308,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         }
         contentJob?.cancel(); qrJob?.cancel(); commentsJob?.cancel(); revision++
         catalogs[mutableState.value.route.key] = mutableState.value.catalog.copy(loading = false)
-        if (mutableState.value.route.screen == TvScreen.Comments) commentsStates[mutableState.value.route.key] = mutableState.value.comments
+        if (mutableState.value.route.screen == TvScreen.Comments) commentsStates[mutableState.value.route.key] = mutableState.value.comments.copy(loading = false, sub = null)
         stack.removeAt(stack.lastIndex)
         val route = stack.last()
         savedState["routes"] = Json.encodeToString(stack.toList())
@@ -374,10 +374,48 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         navigate(TvRoute(TvScreen.Player, bvid, aid, cid = cid, label = label, speed = state.value.playback.startSpeed))
     }
 
-    /** 详情页评论入口：按当前视频打开只读评论页。 */
+    /** 详情页评论入口：按当前视频打开评论面板。 */
     fun openComments() {
         val info = mutableState.value.detail ?: return
-        navigate(TvRoute(TvScreen.Comments, bvid = info.bvid, aid = info.aid, label = info.title))
+        val route = TvRoute(TvScreen.Comments, bvid = info.bvid, aid = info.aid, label = info.title)
+        details[route.key] = info
+        navigate(route)
+    }
+
+    fun canComposeComment(): Boolean {
+        if (state.value.actionBusy || state.value.route.screen != TvScreen.Comments) return false
+        if (!TokenManager.sessDataCache.isNullOrBlank()) return true
+        requestLogin("comments")
+        return false
+    }
+
+    fun toggleCommentLike(reply: ReplyItem) {
+        val route = state.value.route
+        if (route.screen != TvScreen.Comments || reply.rpid <= 0 || route.aid <= 0) return
+        val liked = reply.action != 1
+        action("comments", { CommentRepository.likeComment(route.aid, reply.rpid, liked) }) {
+            mutableState.update { it.copy(comments = it.comments.withLike(reply.rpid, liked)) }
+        }
+    }
+
+    internal fun postComment(message: String, target: TvReplyTarget) {
+        val route = state.value.route
+        if (message.isBlank() || route.screen != TvScreen.Comments || route.aid <= 0) return
+        var sent: ReplyItem? = null
+        action("comments", {
+            CommentRepository.addComment(route.aid, message.trim(), root = target.root, parent = target.parent)
+                .onSuccess { sent = it }
+        }) {
+            val item = sent
+            if (item != null && item.rpid > 0) {
+                mutableState.update { it.copy(comments = it.comments.withReply(target, item)) }
+            } else {
+                val thread = state.value.comments.sub
+                if (thread != null && thread.root.rpid == target.root) openSubReplies(thread.root)
+                else if (thread == null) refreshComments()
+            }
+            feedback(str(R.string.tv_comment_sent))
+        }
     }
 
     fun refreshComments() = loadCommentsList(reset = true)
@@ -420,7 +458,8 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 if (ticket != revision) return@launch
                 val topLevel = data.replies.orEmpty()
                 // 首页合并置顶与热评（与手机评论面板同一合并顺序），后续页只追加普通评论。
-                val previousItems = if (reset || page == 1) emptyList() else previous.items
+                val current = mutableState.value.comments
+                val previousItems = if (reset || page == 1) emptyList() else current.items
                 val merged = (previousItems + topLevel).distinctBy { it.rpid }
                 val resolution = resolveCommentPageResolution(
                     data = data, pageToLoad = page,
@@ -432,7 +471,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 val state = TvCommentsState(
                     loading = false, error = null, items = merged, count = resolution.totalCount,
                     page = page, hasMore = !resolution.isEnd, nextOffset = nextOffset,
-                    sortMode = sortMode, focusedRpid = if (reset) null else previous.focusedRpid, sub = null,
+                    sortMode = sortMode, focusedRpid = if (reset) null else current.focusedRpid, sub = current.sub,
                 )
                 commentsStates[route.key] = state
                 mutableState.update { it.copy(comments = state) }
@@ -498,13 +537,14 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 ).getOrThrow()
                 if (ticket != subRevision) return@launch
                 val fetched = data.replies.orEmpty()
-                val items = (sub.items + fetched).distinctBy { it.rpid }
+                val latest = mutableState.value.comments.sub ?: return@launch
+                val items = (latest.items + fetched).distinctBy { it.rpid }
                 val isEnd = resolveSubReplyPageEnd(
                     cursorIsEnd = data.cursor.isEnd, fetchedReplyCount = fetched.size,
                     loadedReplyCount = items.size, remoteReplyCount = sub.totalCount,
                     requestedPage = page, pageSize = 20, restPage = data.page,
                 )
-                mutableState.update { it.copy(comments = it.comments.copy(sub = sub.copy(
+                mutableState.update { it.copy(comments = it.comments.copy(sub = latest.copy(
                     items = items, page = page, isEnd = isEnd, loading = false,
                     nextOffset = data.grpcNextOffset.takeIf { it.isNotBlank() } ?: sub.nextOffset,
                 ))) }
@@ -514,7 +554,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 if (ticket != subRevision) return@launch
                 // 楼中楼分页遇到登录失效：收起面板走统一扫码恢复。
                 if (isAuthenticationFailure(error)) { closeSubReplies(); requestLogin("comments"); return@launch }
-                mutableState.update { it.copy(comments = it.comments.copy(sub = sub.copy(
+                mutableState.update { it.copy(comments = it.comments.copy(sub = it.comments.sub?.copy(
                     loading = false, error = error.message ?: str(R.string.tv_error_replies_load)))) }
             }
         }
@@ -934,6 +974,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                     when (poll.code) {
                         0 -> {
                             SessionRepository.completeQrLogin(getApplication(), poll)
+                            commentsStates.clear()
                             mutableState.update { it.copy(qr = TvQrState(QrPhase.Success)) }
                             refreshAccount().join()
                             val action = pendingAction
@@ -971,7 +1012,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         playbackLoader.clear()
         accountJob?.cancel(); accountRevision++
         qrJob?.cancel()
-        SessionRepository.signOut(getApplication()); catalogOwner = null; catalogs.clear(); details.clear(); continueJob?.cancel(); actionJob?.cancel(); pendingAction = null; savedState["pendingAction"] = null; savedState["pendingOwner"] = null
+        SessionRepository.signOut(getApplication()); catalogOwner = null; catalogs.clear(); details.clear(); commentsStates.clear(); continueJob?.cancel(); actionJob?.cancel(); pendingAction = null; savedState["pendingAction"] = null; savedState["pendingOwner"] = null
         mutableState.update { it.copy(account = null, accountError = null, qr = TvQrState(), continuing = recent.items(null), favoriteFolders = null, actionBusy = false, liked = null, following = null) }
         navigate(TvRoute(), root = true)
         if (mutableState.value.route.screen == TvScreen.Home) loadCatalog(reset = true)

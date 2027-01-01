@@ -95,7 +95,6 @@
     <string name="tv_confirm_send">Send</string>
     <string name="tv_comment_actions">Comment actions</string>
     <string name="tv_comment_more_hint">Hold OK to like or reply</string>
-    <string name="tv_comment_read">View comment</string>
     <string name="tv_unlike">Remove like</string>
     <string name="tv_empty_message">Enter a message</string>
     <string name="tv_jump_creator">View creator</string>

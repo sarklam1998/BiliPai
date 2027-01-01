@@ -47,6 +47,7 @@ internal fun TvAppCard(
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource? = null,
     video: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -59,6 +60,7 @@ internal fun TvAppCard(
     val colors = MaterialTheme.colorScheme
     Card(
         onClick = { if (interactive) onClick() },
+        onLongClick = onLongClick?.let { longPress -> { if (interactive) longPress() } },
         modifier = modifier.zIndex(if (focused) 1f else 0f).then(rememberReturnFocus(source, interactive)).focusProperties { canFocus = interactive }.graphicsLayer {
             scaleX = scale.value; scaleY = scale.value
         },
