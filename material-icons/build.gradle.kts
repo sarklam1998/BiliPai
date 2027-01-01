@@ -5,7 +5,7 @@ plugins {
 android {
     namespace = "com.android.purebilibili.materialicons"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
-    defaultConfig { minSdk = 26 }
+    defaultConfig { minSdk = 24 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21

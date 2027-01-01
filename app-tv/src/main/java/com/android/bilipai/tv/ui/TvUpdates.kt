@@ -32,6 +32,7 @@ import com.android.bilipai.tv.TvUpdateRepository
 import com.android.bilipai.tv.TvUpdateSource
 import com.android.bilipai.tv.TvUpdateState
 import com.android.bilipai.tv.TvUpdateViewModel
+import com.android.bilipai.tv.canInstallTvUpdate
 import com.android.bilipai.tv.tvInstallIntent
 import com.android.bilipai.tv.tvInstallPermissionIntent
 import com.android.bilipai.tv.ui.components.TvAppButton
@@ -118,12 +119,11 @@ internal fun TvUpdateHost(screen: TvScreen, model: TvUpdateViewModel = viewModel
         }
     }
 
-    fun allowed() = runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         // Some TV ROMs always return RESULT_CANCELED, even after granting access.
         val current = model.state.value
         if (current.dialog && current.phase == TvUpdatePhase.Ready && current.release != null) {
-            if (allowed()) launchInstaller(current.release)
+            if (canInstallTvUpdate(context)) launchInstaller(current.release)
             else model.installError(R.string.tv_update_permission)
         }
     }
@@ -148,7 +148,7 @@ internal fun TvUpdateHost(screen: TvScreen, model: TvUpdateViewModel = viewModel
                     when (state.phase) {
                         TvUpdatePhase.Available -> model.download()
                         TvUpdatePhase.Downloading -> model.cancelDownload()
-                        TvUpdatePhase.Ready -> if (allowed()) launchInstaller(release) else {
+                        TvUpdatePhase.Ready -> if (canInstallTvUpdate(context)) launchInstaller(release) else {
                             try {
                                 permission.launch(tvInstallPermissionIntent(context))
                             } catch (_: RuntimeException) {

@@ -15,6 +15,8 @@
  */
 package androidx.media3.decoder.ffmpeg;
 
+import android.os.Build;
+import android.os.Process;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaLibraryInfo;
@@ -61,7 +63,8 @@ public final class FfmpegLibrary {
 
   /** Returns whether the underlying library is available, loading it if necessary. */
   public static boolean isAvailable() {
-    return LOADER.isAvailable();
+    // This optional JNI library is built for arm64 and API 26. Keep platform audio on older TVs.
+    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Process.is64Bit() && LOADER.isAvailable();
   }
 
   /** Returns the version of the underlying library if available, or null otherwise. */

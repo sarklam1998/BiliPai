@@ -12,7 +12,7 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "com.android.bilipai.tv"
-        minSdk = 26
+        minSdk = 24
         if (providers.gradleProperty("tvArm64Only").orNull == "true") {
             ndk { abiFilters += "arm64-v8a" }
         }
@@ -23,6 +23,8 @@ android {
     }
     buildFeatures { compose = true }
     compileOptions {
+        // Backport java.time and java.util.Base64 for TV and its shared code on Android 7.x.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
@@ -54,6 +56,7 @@ composeCompiler {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(project(":brand-motion"))
     implementation(project(":design-tokens"))
     implementation(project(":core-data"))

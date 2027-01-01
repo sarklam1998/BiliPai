@@ -19,7 +19,7 @@ info=$("$bt/aapt2" dump badging "$apk")
 grep -F "package: name='com.android.bilipai.tv'" <<< "$info"
 grep -F "leanback-launchable-activity: name='com.android.bilipai.tv.TvActivity'" <<< "$info"
 grep -Fx "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'" <<< "$info"
-grep -Fx "minSdkVersion:'26'" <<< "$info"
+grep -Fx "minSdkVersion:'24'" <<< "$info"
 grep -E "^native-code: +'arm64-v8a' *$" <<< "$info"
 if grep -q '^application-debuggable' <<< "$info"; then
   echo 'Refusing a debuggable release APK.' >&2

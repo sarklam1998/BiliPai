@@ -11,7 +11,7 @@ android {
     }
 
     defaultConfig {
-        minSdk = 26
+        minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
 
         ndk {

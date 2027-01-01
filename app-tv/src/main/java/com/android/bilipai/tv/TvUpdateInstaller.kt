@@ -21,7 +21,7 @@ private fun PackageInfo.identity(): TvPackageIdentity {
         signers.orEmpty().map { it.toCharsString() }.toSet())
 }
 
-/** Require the exact signing identity of the installed TV app, including on Android 8.x. */
+/** Require the exact signing identity of the installed TV app, including on Android 7.x and 8.x. */
 @Suppress("DEPRECATION")
 internal fun verifyTvPackage(context: Context, file: File, release: TvRelease) {
     if (!file.isFile || file.length() != release.size) throw InvalidTvApk()
@@ -32,9 +32,22 @@ internal fun verifyTvPackage(context: Context, file: File, release: TvRelease) {
     if (!release.accepts(local.identity(), remote.identity())) throw InvalidTvApk()
 }
 
-internal fun tvInstallPermissionIntent(context: Context) = Intent(
-    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null)
-)
+@Suppress("DEPRECATION")
+internal fun canInstallTvUpdate(context: Context): Boolean = runCatching {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        context.packageManager.canRequestPackageInstalls()
+    } else {
+        // Android 7.x has a single Unknown sources switch under Security.
+        Settings.Secure.getInt(context.contentResolver, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 1
+    }
+}.getOrDefault(false)
+
+internal fun tvInstallPermissionIntent(context: Context): Intent =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null))
+    } else {
+        Intent(Settings.ACTION_SECURITY_SETTINGS)
+    }
 
 internal fun tvInstallIntent(context: Context, release: TvRelease): Intent {
     val apk = TvUpdateRepository.apkFile(context, release)

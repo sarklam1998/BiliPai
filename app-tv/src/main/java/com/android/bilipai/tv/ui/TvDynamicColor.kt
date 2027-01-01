@@ -62,7 +62,7 @@ object TvAmbientColorStore {
             val result = context.imageLoader.execute(request) as? SuccessResult ?: return@runCatching null
             val bitmap = (result.image as? coil3.BitmapImage)?.bitmap ?: return@runCatching null
             if (bitmap.isRecycled) return@runCatching null
-            val safeBitmap = if (bitmap.config == Bitmap.Config.HARDWARE) {
+            val safeBitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE) {
                 bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return@runCatching null
             } else bitmap
             val palette = Palette.from(safeBitmap).maximumColorCount(16).clearFilters().generate()
