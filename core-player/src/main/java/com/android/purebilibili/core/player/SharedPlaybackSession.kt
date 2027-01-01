@@ -229,7 +229,7 @@ class SharedPlaybackSession(
             val owner = accountMid
             val (tracks, localMs) = withContext(Dispatchers.Default) {
                 val selected = PlaybackTrackSelector.select(
-                    appContext, streams, request.quality, preferredVideoCodec, audioQuality, preferHardware, fallback,
+                    appContext, streams, request.quality, request.videoCodec ?: preferredVideoCodec, audioQuality, preferHardware, fallback,
                 )
                 val local = if (request.startPositionMs != null || loaded.serverPositionMs != null) 0L
                     else recent.items(owner).firstOrNull { it.bvid == info.bvid && it.cid == info.cid }?.progress?.times(1000L) ?: 0L
@@ -410,7 +410,7 @@ class SharedPlaybackSession(
             player.seekTo(positionMs.coerceIn(0, duration))
         }
     }
-    fun setSpeed(speed: Float) { if (!closed) { player.setPlaybackSpeed(speed.coerceIn(0.5f, 2f)); mutableState.update { it.copy(speed = player.playbackParameters.speed) } } }
+    fun setSpeed(speed: Float) { if (!closed) { player.setPlaybackSpeed(speed.coerceIn(0.25f, 3f)); mutableState.update { it.copy(speed = player.playbackParameters.speed) } } }
 
     fun tick() {
         if (closed) return

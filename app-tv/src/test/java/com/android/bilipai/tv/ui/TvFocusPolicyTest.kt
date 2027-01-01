@@ -23,14 +23,26 @@ class TvFocusPolicyTest {
         assertEquals(TvPlayerBackAction.LeavePlayer, resolveTvPlayerBack(false, false, false))
     }
 
-    @Test fun playerMenuReturnsThroughItsActualEntryPoint() {
-        assertNull(playerPanelParent(PlayerDialog.Danmaku, fromSettings = false))
-        assertEquals(PlayerDialog.Danmaku, playerPanelParent(PlayerDialog.DanmakuArea, true))
-        assertEquals(PlayerDialog.Settings, playerPanelParent(PlayerDialog.Danmaku, true))
-        assertEquals(PlayerDialog.Settings, playerPanelParent(PlayerDialog.Audio, true))
-        assertEquals(PlayerDialog.Settings, playerPanelParent(PlayerDialog.Subtitles, true))
-        assertNull(playerPanelParent(PlayerDialog.Settings, true))
-        assertNull(playerPanelParent(PlayerDialog.Quality, false))
+    @Test fun menuOpensLeftAndMovesBackRightWithoutWrapping() {
+        val root = TvMenuDepth.Categories
+        val options = root.move(left = true)
+        assertEquals(TvMenuDepth.Options, options)
+        assertEquals(root, root.move(left = false))
+        assertEquals(root, options.move(left = false))
+        val values = options.move(left = true)
+        assertEquals(TvMenuDepth.Values, values)
+        assertEquals(values, values.move(left = true))
+        assertEquals(options, values.move(left = false))
+    }
+
+    @Test fun remoteStepperUsesActualRangeAndClampsBothEnds() {
+        var selected = 0
+        fun value(speed: Int) = menuSteps(1, 1..12, speed) { selected = it }
+        for ((speed, up, expected) in listOf(Triple(4, true, 5), Triple(1, false, 1), Triple(12, true, 12))) {
+            val menu = value(speed)
+            menu.apply(menu.step(up))
+            assertEquals(expected, selected)
+        }
     }
 
     @Test fun homeFitsFiveColumnsAt960DpAndScalesWithText() {

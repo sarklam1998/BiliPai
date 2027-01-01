@@ -32,14 +32,6 @@ import com.android.bilipai.tv.R
 import com.android.bilipai.tv.ui.components.TvAppButton
 import com.android.bilipai.tv.ui.components.TvNavigationItem
 
-internal fun playerPanelParent(panel: PlayerDialog?, fromSettings: Boolean): PlayerDialog? = when (panel) {
-    PlayerDialog.DanmakuSize, PlayerDialog.DanmakuOpacity, PlayerDialog.DanmakuSpeed,
-    PlayerDialog.DanmakuArea -> PlayerDialog.Danmaku
-    PlayerDialog.Danmaku, PlayerDialog.Audio, PlayerDialog.Language, PlayerDialog.Subtitles ->
-        if (fromSettings) PlayerDialog.Settings else null
-    else -> null
-}
-
 /** Keep the video visible. The owner decides whether a choice closes the panel or opens a submenu. */
 @Composable
 internal fun <T> TvPlayerPanel(

@@ -8,6 +8,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.android.bilipai.tv.TvPlaybackOptions
 import androidx.tv.material3.Text
 import androidx.tv.material3.MaterialTheme
 import androidx.lifecycle.Lifecycle
@@ -56,7 +58,7 @@ internal class TvSubtitleStateHolder(private val context: android.content.Contex
 }
 
 @Composable
-internal fun TvSubtitleOverlay(session: SharedPlaybackSession, cues: List<SubtitleCue>, controlsVisible: Boolean, modifier: Modifier = Modifier) {
+internal fun TvSubtitleOverlay(session: SharedPlaybackSession, cues: List<SubtitleCue>, controlsVisible: Boolean, options: TvPlaybackOptions, modifier: Modifier = Modifier) {
     val owner = LocalLifecycleOwner.current
     var text by remember(cues) { mutableStateOf<String?>(null) }
     LaunchedEffect(session, cues, owner) {
@@ -65,11 +67,11 @@ internal fun TvSubtitleOverlay(session: SharedPlaybackSession, cues: List<Subtit
             while (isActive) { text = resolveSubtitleTextAt(cues, session.player.currentPosition); delay(100) }
         }
     }
-    Box(modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 24.dp)) {
+    Box(modifier.fillMaxSize().padding(horizontal = 32.dp)) {
         text?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = MaterialTheme.typography.bodyLarge, color = Color.White,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (controlsVisible) 220.dp else 16.dp)
-                    .background(TvMediaColors.OverlaidTextBackdrop, TvUiTokens.shape(com.android.purebilibili.core.ui.ContainerLevel.Card)).padding(12.dp))
+            Text(it, fontSize = options.subtitleSize.sp, lineHeight = (options.subtitleSize + 6).sp, color = Color.White,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (controlsVisible) 244.dp else options.subtitleBottom.dp)
+                    .background(Color.Black.copy(alpha = options.subtitleOpacity / 100f), TvUiTokens.shape(com.android.purebilibili.core.ui.ContainerLevel.Card)).padding(12.dp))
         }
     }
 }

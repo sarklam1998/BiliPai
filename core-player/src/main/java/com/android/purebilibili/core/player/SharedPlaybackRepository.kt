@@ -25,6 +25,7 @@ data class SharedPlaybackRequest(
     val startPositionMs: Long? = null,
     val audioQuality: Int = -1,
     val audioLanguage: String? = null,
+    val videoCodec: String? = null,
 )
 
 class PlaybackLoadException(val info: ViewInfo, cause: Throwable) : Exception(cause.message, cause)
