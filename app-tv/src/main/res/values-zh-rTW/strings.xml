@@ -369,4 +369,5 @@
     <string name="tv_update_installer_missing">無法開啟系統安裝程式，請檢查裝置安裝限制。</string>
     <string name="tv_update_invalid_apk">安裝套件驗證失敗，請切換更新來源後重試。</string>
     <string name="tv_update_download_failed">下載失敗，請檢查網路和可用空間後重試。</string>
+    <string name="tv_skip_mode">略過方式</string>
 </resources>

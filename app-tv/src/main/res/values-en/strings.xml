@@ -369,4 +369,5 @@
     <string name="tv_update_installer_missing">Cannot open the installer. Check device restrictions.</string>
     <string name="tv_update_invalid_apk">Package verification failed. Try another update source.</string>
     <string name="tv_update_download_failed">Download failed. Check the network and free space, then retry.</string>
+    <string name="tv_skip_mode">Skip mode</string>
 </resources>

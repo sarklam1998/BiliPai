@@ -369,4 +369,5 @@
     <string name="tv_update_installer_missing">无法打开系统安装器，请检查设备安装限制。</string>
     <string name="tv_update_invalid_apk">安装包校验失败，请切换更新源后重试。</string>
     <string name="tv_update_download_failed">下载失败，请检查网络和可用空间后重试。</string>
+    <string name="tv_skip_mode">跳过方式</string>
 </resources>

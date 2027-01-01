@@ -155,7 +155,7 @@ internal fun TvDetailContent(
     val description = info.desc.ifBlank { stringResource(R.string.tv_detail_no_desc) }
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    val rowPadding = PaddingValues(12.dp)
+    val rowPadding = PaddingValues(8.dp)
     val spacing = Arrangement.spacedBy(TvUiTokens.cardGap)
     Column(modifier.onPreviewKeyEvent {
         if (it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) pendingRelated = null
@@ -163,7 +163,7 @@ internal fun TvDetailContent(
     }.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wide = maxWidth >= 600.dp
-            val coverWidth = if (wide) (maxWidth * .44f).coerceAtMost(560.dp) else maxWidth
+            val coverWidth = if (wide) (maxWidth * .41f).coerceAtMost(560.dp) else maxWidth
             val summary: @Composable () -> Unit = {
                 Text(info.title, style = typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
@@ -238,7 +238,7 @@ internal fun TvDetailContent(
                 items(parts, key = { it.cid }) { page ->
                     val current = page.cid == info.cid
                     TvNavigationItem(current, { onPlay(page.cid) },
-                        action("part:${page.cid}").width(244.dp).heightIn(min = 84.dp).testTag("tv-part:${page.cid}")) {
+                        action("part:${page.cid}").width(206.dp).heightIn(min = 72.dp).testTag("tv-part:${page.cid}")) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             val duration = if (page.duration > 0) "   ·   " + FormatUtils.formatDuration(page.duration.toInt()) else ""
                             Text((if (current) stringResource(R.string.tv_current_prefix) else "") + "P${page.page}" + duration,
@@ -260,7 +260,7 @@ internal fun TvDetailContent(
             LazyRow(state = relatedState, contentPadding = rowPadding, horizontalArrangement = spacing) {
                 items(related, key = { it.tvId() }) { video ->
                     TvVideoCard(video, { onOpenVideo(video) },
-                        action("related:${video.tvId()}").width(270.dp).testTag("tv-related:${video.tvId()}"))
+                        action("related:${video.tvId()}").width(204.dp).testTag("tv-related:${video.tvId()}"))
                 }
             }
         } else if (state.relatedLoading) {

@@ -51,10 +51,13 @@ internal fun TvPluginCenter(state: TvPluginState, toggle: (String) -> Unit, edit
             Text(if (enabled) on else off)
         }
     }
-    Text(stringResource(R.string.tv_plugin_hint), style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(R.string.tv_plugin_hint), style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(R.string.tv_plugin_sponsor), style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
     TvAppButton({ edit(null) }, full) {
-        Text(stringResource(R.string.tv_plugin_sponsor) + "  ·  " +
-            stringResource(if (sponsor.automatic) R.string.tv_sponsor_auto else R.string.tv_sponsor_ask))
+        Text(stringResource(R.string.tv_skip_mode), Modifier.weight(1f))
+        Text(stringResource(if (sponsor.automatic) R.string.tv_sponsor_auto else R.string.tv_sponsor_ask))
     }
     TvAppButton({ choosing = true }, full.focusRequester(source)) {
         Text(stringResource(R.string.tv_sponsor_categories, sponsor.categories.size))

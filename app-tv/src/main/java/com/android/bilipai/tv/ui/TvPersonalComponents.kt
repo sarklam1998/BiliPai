@@ -3,6 +3,7 @@ package com.android.bilipai.tv.ui
 
 import androidx.compose.ui.res.stringResource
 import com.android.bilipai.tv.R
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -46,17 +47,18 @@ internal fun TvListToolbar(catalog: TvCatalogState, onFilter: (String, Int) -> U
     var orderDialog by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().tvGlass(TvUiTokens.shape(ContainerLevel.Card), sampleBackdrop = false)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (history || watchLater || favorites) {
                 BasicTextField(query, { query = it }, singleLine = true, readOnly = !interactive,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onFilter(query, catalog.viewed) }),
-                    modifier = Modifier.width(240.dp).heightIn(min = 48.dp)
+                    modifier = Modifier.width(194.dp).heightIn(min = 48.dp)
                         .background(MaterialTheme.colorScheme.surfaceVariant, TvUiTokens.shape(ContainerLevel.Card))
                         .focusProperties { canFocus = interactive }.padding(12.dp), decorationBox = { field ->
                         if (query.isEmpty()) Text(

@@ -45,6 +45,7 @@ import android.view.KeyEvent
 import com.android.bilipai.tv.canAppend
 import com.android.bilipai.tv.TV_RECOMMENDED
 import com.android.bilipai.tv.TV_POPULAR
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.TransformOrigin
@@ -383,8 +384,8 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         }
         else -> null
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = TvUiTokens.pagePadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(when (state.route.screen) {
                 TvScreen.Home -> stringResource(R.string.tv_recommended_for_you)
                 TvScreen.Popular -> stringResource(R.string.tv_screen_popular)
@@ -401,7 +402,8 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                 TvScreen.Favorites -> state.route.label
                 TvScreen.WatchLater -> stringResource(R.string.tv_screen_watch_later)
                 else -> "BiliPai"
-            }, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            }, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f),
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             // BV 式页头计数：让用户对列表体量与加载进度有预期。
             if (state.catalog.items.isNotEmpty()) {
                 Text(
@@ -450,12 +452,26 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                     resolveTvFocusIndex(state.catalog.folders.map { "folder:${it.id}" }, state.catalog.focusedId, 0)
                 }
                 LaunchedEffect(first, interactive) { if (interactive) first.requestFocus() }
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    state.catalog.folders.forEachIndexed { index, folder ->
-                        TvAppButton(onClick = { model.navigate(TvRoute(TvScreen.Favorites, folderId = folder.id, label = folder.title)) },
-                            modifier = Modifier.fillMaxWidth().then(if (index == restoreIndex) Modifier.focusRequester(first).focusRequester(contentFocus) else Modifier)
-                                .onFocusChanged { if (it.isFocused) model.focusItem("folder:${folder.id}", state.route.key) }) {
-                            Text(stringResource(R.string.tv_folder_count_format, folder.title, folder.media_count))
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val columns = (maxWidth.value / 224f).toInt().coerceIn(1, 5)
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        state.catalog.folders.chunked(columns).forEachIndexed { row, folders ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                repeat(columns) { col ->
+                                    val folder = folders.getOrNull(col)
+                                    val index = row * columns + col
+                                    if (folder == null) Box(Modifier.weight(1f))
+                                    else TvAppButton({ model.navigate(TvRoute(TvScreen.Favorites, folderId = folder.id, label = folder.title)) },
+                                        Modifier.weight(1f).height(90.dp)
+                                            .then(if (index == restoreIndex) Modifier.focusRequester(first).focusRequester(contentFocus) else Modifier)
+                                            .focusProperties { if (col == 0) left = navigationFocus }
+                                            .onFocusChanged { if (it.isFocused) model.focusItem("folder:${folder.id}", state.route.key) }) {
+                                        Text(stringResource(R.string.tv_folder_count_format, folder.title, folder.media_count),
+                                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
