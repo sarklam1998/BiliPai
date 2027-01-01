@@ -70,7 +70,18 @@ data class TvRoute(
     val key: String get() = "$screen:$bvid:$aid:$cid:$folderId:$mid"
 }
 
+internal const val TV_RECOMMENDED = 0
+internal const val TV_POPULAR = -1
+
+// A positive tab is a region id. Never push a screen for a home tab.
+internal fun homeFeed(tab: Int) = when (tab) {
+    TV_RECOMMENDED -> TvScreen.Home
+    TV_POPULAR -> TvScreen.Popular
+    else -> TvScreen.Region
+}
+
 data class TvCatalogState(
+    val homeTab: Int = TV_RECOMMENDED,
     val items: List<VideoItem> = emptyList(), val folders: List<FavFolder> = emptyList(),
     val loading: Boolean = false, val error: String? = null, val page: Int = 0, val hasMore: Boolean = true,
     val focusedId: String? = null, val focusedIndex: Int = 0, val resetVersion: Long = 0, val firstVisibleIndex: Int = 0, val firstVisibleOffset: Int = 0,
@@ -202,7 +213,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
 
     private val plugins = TvPlugins(getApplication(), { feedback(str(R.string.tv_plugin_error)) }) { snapshot ->
         if (snapshot.videoFilter != state.value.plugins.videoFilter) {
-            filteredFeeds.forEach { catalogs.remove(TvRoute(it).key) }
+            invalidateHomeTabs()
         }
         mutableState.update { it.copy(plugins = snapshot) }
     }
@@ -280,7 +291,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
 
     fun openVideo(video: VideoItem) = navigate(TvRoute(TvScreen.Detail, video.bvid,
         video.aid.takeIf { it > 0 } ?: video.id, cid = video.cid))
-    /** banner 主操作：推荐流带 cid 时直达播放器，否则走详情兜底。 */
+    /** Resume directly when the selected item includes a CID. */
     fun playItem(video: VideoItem) {
         val cid = video.cid.takeIf { it > 0 } ?: return openVideo(video)
         navigate(TvRoute(TvScreen.Player, video.bvid,
@@ -588,7 +599,8 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 var users = if (reset) emptyList() else previous.users
                 var space = previous.space
                 var offset = if (reset) "" else previous.offset
-                val items = when (route.screen) {
+                val feed = if (route.screen == TvScreen.Home) homeFeed(previous.homeTab) else route.screen
+                val items = when (feed) {
                     TvScreen.Home -> SharedContentRepository.recommendations(page).getOrThrow()
                     TvScreen.Following -> UserContentRepository.followingVideos(offset).getOrThrow().let {
                         hasMore = it.second.has_more && it.second.offset.isNotBlank() && it.second.offset != offset
@@ -657,7 +669,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 val base = if (reset) emptyList() else previous.items
                 val merged = (base + validItems).distinctBy { it.tvId() }
                 // A short or duplicate recommendation page must not start an infinite fetch loop.
-                if (route.screen == TvScreen.Home) hasMore = merged.size > base.size
+                if (feed == TvScreen.Home) hasMore = merged.size > base.size
                 mutableState.update { current -> current.copy(catalog = current.catalog.copy(
                     items = merged,
                     folders = folders, users = users, space = space, offset = offset, loading = false, error = null, page = page,
@@ -1085,17 +1097,21 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         preferences.dynamicColor = !preferences.dynamicColor
         mutableState.update { it.copy(dynamicColor = preferences.dynamicColor) }
     }
+    private fun invalidateHomeTabs() {
+        catalogs.keys.removeAll { it.startsWith("Home:") }
+    }
+
     private val filteredFeeds = setOf(TvScreen.Home, TvScreen.Popular, TvScreen.Region)
     fun updateFilters(filters: TvContentFilters) {
         preferences.filters = filters
-        filteredFeeds.forEach { catalogs.remove(TvRoute(it).key) }
+        invalidateHomeTabs()
         mutableState.update { it.copy(filters = filters) }
     }
 
     fun updateRegions(ids: List<Int>) {
         val regions = com.android.bilipai.tv.ui.normalizedRegions(ids)
         preferences.regions = regions
-        catalogs.remove(TvRoute(TvScreen.Region).key)
+        invalidateHomeTabs()
         mutableState.update { it.copy(regions = regions) }
     }
 
@@ -1166,25 +1182,29 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
 
     /** 热门子分类（综合热门/排行榜/每周必看/入站必刷）：与移动端 PopularSubCategory 同语义。 */
     fun updatePopularFilter(filter: String) {
-        if (mutableState.value.route.screen != TvScreen.Popular) return
+        if (state.value.catalog.homeTab != TV_POPULAR && state.value.route.screen != TvScreen.Popular) return
         if (mutableState.value.catalog.popularFilter == filter) return
         mutableState.update { it.copy(catalog = it.catalog.copy(popularFilter = filter, items = emptyList())) }
         loadCatalog(reset = true)
     }
 
-    /** 分区切换（游戏/知识/科技…）：tid 存目录状态，切区重置分页。 */
-    fun openRegion(tid: Int) {
-        if (tid !in state.value.regions) return
-        val route = TvRoute(TvScreen.Region)
-        if (catalogs[route.key]?.regionTid != tid) catalogs[route.key] = TvCatalogState(regionTid = tid)
-        navigate(route, root = true)
-    }
-
-    fun updateRegionTid(tid: Int) {
-        if (mutableState.value.route.screen != TvScreen.Region) return
-        if (mutableState.value.catalog.regionTid == tid) return
-        mutableState.update { it.copy(catalog = it.catalog.copy(regionTid = tid, items = emptyList())) }
-        loadCatalog(reset = true)
+    fun selectHomeTab(tab: Int) {
+        val current = state.value
+        if (current.route.screen != TvScreen.Home) return
+        if (tab != TV_RECOMMENDED && tab != TV_POPULAR && tab !in current.regions) return
+        if (tab == current.catalog.homeTab) {
+            refresh()
+            return
+        }
+        contentJob?.cancel()
+        revision++
+        // Keep the recommendation, popular and last visited regional lists, including their focus.
+        fun cacheKey(id: Int) = "Home:tab:${homeFeed(id)}"
+        catalogs[cacheKey(current.catalog.homeTab)] = current.catalog.copy(loading = false)
+        val next = catalogs.remove(cacheKey(tab))?.takeIf { it.homeTab == tab }
+            ?: TvCatalogState(homeTab = tab, regionTid = tab.takeIf { it > 0 } ?: current.regions.first())
+        mutableState.update { it.copy(catalog = next) }
+        if (next.page == 0) loadCatalog()
     }
 
     /** 收藏夹内排序（mtime/view/pubtime），变更后重置分页。 */

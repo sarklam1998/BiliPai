@@ -1,8 +1,6 @@
 package com.android.bilipai.tv
 
-import com.android.bilipai.tv.ui.HomeEntry
 import com.android.bilipai.tv.ui.normalizedRegions
-import com.android.bilipai.tv.ui.homeEntry
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
@@ -36,11 +34,12 @@ class TvCatalogTest {
         assertTrue(home.canAppend)
     }
 
-    @Test fun `home restores the right section even if continue watching changed`() {
-        assertEquals(HomeEntry.Hero, homeEntry(null, false, true, false))
-        assertEquals(HomeEntry.Continue, homeEntry(null, true, true, true))
-        assertEquals(HomeEntry.Hero, homeEntry("hero:details:BV1", true, true, true))
-        assertEquals(HomeEntry.Hero, homeEntry("continue:BV1", false, true, true))
-        assertEquals(HomeEntry.Grid, homeEntry("BV1", true, true, true))
+    @Test fun homeTabSelectsFeedWithoutChangingTheRoute() {
+        val state = TvUiState()
+        val tab = state.copy(catalog = state.catalog.copy(homeTab = 211))
+        assertEquals(TvScreen.Home, homeFeed(state.catalog.homeTab))
+        assertEquals(TvScreen.Popular, homeFeed(TV_POPULAR))
+        assertEquals(TvScreen.Region, homeFeed(tab.catalog.homeTab))
+        assertEquals(state.route.key, tab.route.key)
     }
 }

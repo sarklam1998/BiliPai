@@ -27,15 +27,15 @@ internal val LocalTvInteractive = staticCompositionLocalOf { true }
 
 internal object TvUiTokens {
     val pagePadding = AppSpacingTokens.DoubleExtraLarge
-    val gridPadding = 20.dp
-    val cardGap = 22.dp
-    val cardPadding = 14.dp
+    val gridPadding = 14.dp
+    val cardGap = 14.dp
+    val cardPadding = 9.dp
     val minimumButtonHeight = 48.dp
     val focusBorderWidth = 3.dp
     val progressTrackHeight = 6.dp
     val focusedProgressTrackHeight = 10.dp
     val progressThumbSize = 20.dp
-    const val focusedCardScale = 1.055f
+    const val focusedCardScale = 1.04f
 
     fun shape(level: ContainerLevel) = RoundedCornerShape(
         (AppShapeTokens.baseCornerDp(level) * AppShapeTokens.MaterialCornerRadiusScale).dp

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -74,23 +73,22 @@ fun TvVideoGrid(
     supportingContent: (@Composable (VideoItem) -> Unit)? = null,
     showCoverProgress: Boolean = false,
     densityScale: Float = 1f, onDensityChange: (Float) -> Unit = {},
-    header: (@Composable () -> Unit)? = null, headerFocus: FocusRequester? = null, preferHeader: Boolean = false, requestInitialFocus: Boolean = true,
+    requestInitialFocus: Boolean = true,
 
 ) {
     val interactive = LocalTvInteractive.current
     val reduceMotion = LocalTvReduceMotion.current
     val latestScroll by rememberUpdatedState(onScroll)
     val latestLoadMore by rememberUpdatedState(onLoadMore)
-    val headerCount = if (header == null) 0 else 1
-    val ids = state.items.map { it.tvId() }
+    val ids = remember(state.items) { state.items.map { it.tvId() } }
     val restoreIndex = remember(ids) { resolveTvFocusIndex(ids, state.focusedId, state.focusedIndex) }
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
     ids.forEach { requesters.getOrPut(it) { FocusRequester() } }
     val gridState = remember { LazyGridState(state.firstVisibleIndex, state.firstVisibleOffset) }
     val preferredEntry = resolveTvFocusIndex(ids, state.focusedId, state.focusedIndex)
     val visible = gridState.layoutInfo.visibleItemsInfo
-    val entryIndex = if (visible.isEmpty() || visible.any { it.index == preferredEntry?.plus(headerCount) }) preferredEntry
-        else visible.firstOrNull { it.index >= headerCount }?.index?.minus(headerCount)
+    val entryIndex = if (visible.isEmpty() || visible.any { it.index == preferredEntry }) preferredEntry
+        else visible.firstOrNull()?.index
 
     // 网格密度缩放：长按确认键 500ms 进入调整模式（双指捏合的遥控器同构），
     // 左右键步进密度档位、确认/返回退出；缩放模式内吞掉全部按键，焦点不逃逸。
@@ -105,16 +103,10 @@ fun TvVideoGrid(
     // Request only once per mounted list. Appending pages must not steal focus from the user.
     LaunchedEffect(gridState, interactive) {
         if (!interactive || !requestInitialFocus) return@LaunchedEffect
-        if (preferHeader && headerFocus != null) {
-            gridState.scrollToItem(0)
-            snapshotFlow { gridState.layoutInfo.visibleItemsInfo.any { it.index == 0 } }.first { it }
-            headerFocus.requestFocus()
-            return@LaunchedEffect
-        }
         val index = restoreIndex ?: return@LaunchedEffect
         snapshotFlow { gridState.layoutInfo.totalItemsCount > 0 }.first { it }
-        if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index + headerCount }) gridState.scrollToItem(index + headerCount)
-        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.any { it.index == index + headerCount } }.first { it }
+        if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) gridState.scrollToItem(index)
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.any { it.index == index } }.first { it }
         requesters[ids[index]]?.requestFocus()
     }
 
@@ -178,7 +170,6 @@ fun TvVideoGrid(
         LazyVerticalGrid(columns = GridCells.Fixed(columns), state = gridState,
             contentPadding = PaddingValues(TvUiTokens.gridPadding), horizontalArrangement = Arrangement.spacedBy(TvUiTokens.cardGap),
             verticalArrangement = Arrangement.spacedBy(TvUiTokens.cardGap), modifier = Modifier.fillMaxSize().testTag("tv-grid")) {
-            if (header != null) item(key = "catalog-header", contentType = "tv_catalog_header", span = { GridItemSpan(maxLineSpan) }) { header() }
             itemsIndexed(state.items, key = { _, item -> item.tvId() }, contentType = { _, _ -> "tv_video" }) { index, item ->
                 val requester = requesters.getValue(item.tvId())
                 val cardSupportingContent: (@Composable () -> Unit)? = if (supportingContent != null) {

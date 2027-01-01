@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.testTag
+import com.android.bilipai.tv.TV_RECOMMENDED
+import com.android.bilipai.tv.TV_POPULAR
 import com.android.bilipai.tv.ui.components.TvFilterChip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -73,18 +76,22 @@ internal fun TvRegionManager(ids: List<Int>, update: (List<Int>) -> Unit, onDism
 }
 
 @Composable
-internal fun TvHomeTabs(regions: List<Int>, navigation: FocusRequester, onRefresh: () -> Unit,
-    onPopular: () -> Unit, onRegion: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+internal fun TvHomeTabs(regions: List<Int>, selected: Int, navigation: FocusRequester,
+    entry: FocusRequester, select: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TvFilterChip(true, onRefresh, Modifier.focusProperties { left = navigation }) {
-                Text(stringResource(R.string.tv_nav_home), style = MaterialTheme.typography.titleMedium)
-            }
-            TvFilterChip(false, onPopular) { Text(stringResource(R.string.tv_screen_popular)) }
-            regions.forEach { tid ->
-                TvFilterChip(false, { onRegion(tid) }) { Text(stringResource(regionLabels.getValue(tid))) }
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val tabs = listOf(TV_RECOMMENDED to R.string.tv_nav_home, TV_POPULAR to R.string.tv_screen_popular) +
+                regions.map { it to regionLabels.getValue(it) }
+            tabs.forEach { (id, label) ->
+                key(id) {
+                    TvFilterChip(id == selected, { select(id) }, Modifier.testTag("tv-home-tab:$id")
+                        .then(if (id == selected) Modifier.focusRequester(entry) else Modifier)
+                        .focusProperties { if (id == TV_RECOMMENDED) left = navigation }) {
+                        Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
             }
         }
         androidx.compose.ui.viewinterop.AndroidView(factory = { ctx ->

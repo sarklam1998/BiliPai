@@ -23,19 +23,17 @@ class TvFocusPolicyTest {
         assertEquals(TvPlayerBackAction.LeavePlayer, resolveTvPlayerBack(false, false, false))
     }
 
-    @Test fun `living room grid prioritizes card size and adapts to window and text scale`() {
-        assertEquals(3, tvGridColumns(844f, 22f, 1f, 1f))
-        assertEquals(4, tvGridColumns(1164f, 22f, 1f, 1f))
-        assertEquals(2, tvGridColumns(460f, 22f, 1f, 1f))
-        assertEquals(2, tvGridColumns(844f, 22f, 1.4f, 1f))
-        assertEquals(1, tvGridColumns(180f, 22f, 1f, 1f))
+    @Test fun homeFitsFiveColumnsAt960DpAndScalesWithText() {
+        assertEquals(5, tvGridColumns(960f - 76f - 28f, 14f, 1f, 1f))
+        assertEquals(6, tvGridColumns(1280f - 76f - 28f, 14f, 1f, 1f))
+        assertEquals(2, tvGridColumns(460f, 14f, 1f, 1f))
+        assertEquals(3, tvGridColumns(856f, 14f, 1.4f, 1f))
+        assertEquals(1, tvGridColumns(120f, 14f, 1f, 1f))
     }
 
-    @Test fun `grid density preference respects the maximum column count`() {
-        assertEquals(3, tvGridColumns(1940f, 22f, 1f, 1.3f))
-        assertEquals(4, tvGridColumns(1940f, 22f, 1f, 1f))
-        assertEquals(5, tvGridColumns(1940f, 22f, 1f, .85f))
-        assertEquals(6, tvGridColumns(1940f, 22f, 1f, .75f))
+    @Test fun eachDensityStepBoundsTheMaximumColumnCount() {
+        val steps = listOf(1.3f, 1.15f, 1f, .85f, .7f)
+        assertEquals(listOf(4, 5, 6, 7, 8), steps.map { tvGridColumns(1940f, 14f, 1f, it) })
     }
 
     @Test fun `detail returns to the same episode or recommendation only while it exists`() {

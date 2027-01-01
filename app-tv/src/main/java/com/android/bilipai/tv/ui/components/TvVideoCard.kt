@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -48,11 +49,11 @@ internal fun TvVideoCard(
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
             AsyncImage(model = FormatUtils.fixImageUrl(video.pic), contentDescription = null,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            val showDanmaku = maxWidth >= 244.dp
-            val statStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+            val showDanmaku = maxWidth >= 232.dp
+            val statStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.84f))))
-                .padding(start = 12.dp, end = 12.dp, top = 22.dp, bottom = 9.dp),
+                .padding(start = 7.dp, end = 7.dp, top = 16.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -75,13 +76,13 @@ internal fun TvVideoCard(
                 }
             }
         }
-        Column(Modifier.padding(horizontal = TvUiTokens.cardPadding, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.padding(horizontal = TvUiTokens.cardPadding, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(video.title, color = colors.onSurface,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
                 minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(video.owner.name.ifBlank { stringResource(R.string.tv_unknown_creator) },
-                style = MaterialTheme.typography.bodyMedium, color = colors.secondary,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp), color = colors.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         supportingContent?.invoke()

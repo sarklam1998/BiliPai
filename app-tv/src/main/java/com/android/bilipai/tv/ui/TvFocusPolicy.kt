@@ -20,25 +20,15 @@ fun resolveTvPlayerBack(dialogOpen: Boolean, seeking: Boolean, controlsVisible: 
     else -> TvPlayerBackAction.LeavePlayer
 }
 
-internal enum class HomeEntry { Hero, Continue, Grid }
-
-internal fun homeEntry(focusedId: String?, hasContinue: Boolean, hasHero: Boolean, hasGrid: Boolean): HomeEntry =
-    when {
-        hasHero && focusedId?.startsWith("hero:") == true -> HomeEntry.Hero
-        hasContinue && (focusedId == null || focusedId.startsWith("continue:")) -> HomeEntry.Continue
-        hasGrid && focusedId != null && !focusedId.startsWith("continue:") -> HomeEntry.Grid
-        hasHero -> HomeEntry.Hero
-        else -> HomeEntry.Continue
-    }
-
-/** Keep cards legible across 720p, 1080p and low-density TV windows. */
+/** Fit a full grid in a TV window while allowing larger text and the five density steps. */
 internal fun tvGridColumns(availableDp: Float, gapDp: Float, fontScale: Float, density: Float): Int {
-    val minWidth = 218f * fontScale.coerceAtLeast(1f) * density
+    val minWidth = 158f * fontScale.coerceAtLeast(1f) * density
     val limit = when {
-        density >= 1.3f -> 3
-        density >= 1f -> 4
-        density >= 0.85f -> 5
-        else -> 6
+        density >= 1.3f -> 4
+        density >= 1.15f -> 5
+        density >= 1f -> 6
+        density >= 0.85f -> 7
+        else -> 8
     }
     return ((availableDp + gapDp) / (minWidth + gapDp)).toInt().coerceIn(1, limit)
 }

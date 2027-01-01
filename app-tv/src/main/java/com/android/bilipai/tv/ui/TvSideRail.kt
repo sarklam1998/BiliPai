@@ -6,7 +6,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Button
@@ -37,8 +36,6 @@ import com.android.purebilibili.core.ui.motion.AppMotionEasing
 
 private val railMenu = listOf(
     TvScreen.Home to R.string.tv_nav_home,
-    TvScreen.Popular to R.string.tv_screen_popular,
-    TvScreen.Region to R.string.tv_nav_region,
     TvScreen.Following to R.string.tv_nav_following,
     TvScreen.Search to R.string.tv_screen_search,
     TvScreen.History to R.string.tv_nav_history,
@@ -50,8 +47,6 @@ private val railMenu = listOf(
 
 private fun railIcon(screen: TvScreen) = when (screen) {
     TvScreen.Home -> Icons.Outlined.Home
-    TvScreen.Popular -> Icons.Rounded.Whatshot
-    TvScreen.Region -> Icons.Outlined.GridView
     TvScreen.Following -> Icons.Outlined.VideoLibrary
     TvScreen.Search -> Icons.Outlined.Search
     TvScreen.History -> Icons.Outlined.History
