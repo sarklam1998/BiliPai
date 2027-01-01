@@ -12,7 +12,9 @@ data class TvPlaybackOptions(
     val clock: Boolean = false,
     val autoRelated: Boolean = false,
     val autoPlay: Boolean = true,
-    val showControls: Boolean = false,
+    val insight: TvInsightMode = TvInsightMode.OFF,
+    val forwardSeconds: Int = 10,
+    val backwardSeconds: Int = 10,
     val dmTypes: Int = 7,
     val dmWeight: Int = 0,
     val dmSpacing: Int = 1,
@@ -21,8 +23,24 @@ data class TvPlaybackOptions(
     val subtitleBottom: Int = 40,
     val aspect: Int = 0,
 ) {
+    fun seekStepMs(forward: Boolean): Long {
+        val seconds = if (forward) forwardSeconds else backwardSeconds
+        return (seconds.takeIf { it in seekSteps } ?: 10) * (if (forward) 1000L else -1000L)
+    }
+
     companion object {
+        val seekSteps = listOf(5, 10, 15, 30, 60)
         val speeds = (1..12).map { it / 4f }
         val codecs = listOf(VideoDecodeFormat.AVC, VideoDecodeFormat.HEVC, VideoDecodeFormat.AV1)
     }
 }
+
+@Serializable
+enum class TvInsightMode {
+    OFF, SMART, ALWAYS;
+
+    fun visible(controls: Boolean, software: Boolean, drops: Boolean) =
+        this == ALWAYS || (this == SMART && (controls || software || drops))
+}
+
+internal val playbackJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }

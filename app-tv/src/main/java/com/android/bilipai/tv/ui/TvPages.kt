@@ -233,7 +233,19 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
                 TvSetting(R.string.tv_seek_preview, checked = options.seekPreview) { onPlayback(options.copy(seekPreview = !options.seekPreview)) }
                 TvSetting(R.string.tv_mini_progress, checked = options.miniProgress) { onPlayback(options.copy(miniProgress = !options.miniProgress)) }
                 TvSetting(R.string.tv_clock, checked = options.clock) { onPlayback(options.copy(clock = !options.clock)) }
-                TvSetting(R.string.tv_show_controls, checked = options.showControls) { onPlayback(options.copy(showControls = !options.showControls)) }
+                val insight = insightChoices()
+                TvSetting(R.string.tv_menu_debug, hint = R.string.tv_insight_hint, value = insight.toMap()[options.insight]) {
+                    playbackDialog = R.string.tv_menu_debug
+                }
+                if (playbackDialog == R.string.tv_menu_debug) TvSettingChoice(stringResource(R.string.tv_menu_debug), insight,
+                    { playbackDialog = null }, { onPlayback(options.copy(insight = it)) }, options.insight)
+                for (forward in listOf(true, false)) {
+                    val title = if (forward) R.string.tv_seek_forward else R.string.tv_seek_back
+                    val step = if (forward) options.forwardSeconds else options.backwardSeconds
+                    TvSetting(title, value = stringResource(R.string.tv_seek_seconds, step)) { playbackDialog = title }
+                    if (playbackDialog == title) TvSettingChoice(stringResource(title), seekChoices(), { playbackDialog = null },
+                        { onPlayback(if (forward) options.copy(forwardSeconds = it) else options.copy(backwardSeconds = it)) }, step)
+                }
             }
             SettingSection.Visual -> {
                 TvSetting(R.string.tv_settings_language_label, value = currentLanguageLabel) { languageDialog = true }

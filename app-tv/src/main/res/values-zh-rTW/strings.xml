@@ -321,7 +321,6 @@
     <string name="tv_mini_progress">常駐播放進度條</string>
     <string name="tv_seek_preview">快轉畫面預覽</string>
     <string name="tv_clock">播放時顯示時鐘</string>
-    <string name="tv_show_controls">開始播放時顯示控制列</string>
     <string name="tv_region_animation">動畫</string>
     <string name="tv_region_music">音樂</string>
     <string name="tv_region_fun">娛樂</string>

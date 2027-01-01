@@ -62,4 +62,18 @@
     <string name="tv_menu_related">Autoplay related</string>
     <string name="tv_menu_mini">Mini progress</string>
     <string name="tv_menu_clock">Clock</string>
+    <string name="tv_loading_info">Fetching video details</string>
+    <string name="tv_loading_parallel">Fetching details and stream</string>
+    <string name="tv_loading_stream">Fetching stream</string>
+    <string name="tv_loading_position">Checking resume position</string>
+    <string name="tv_loading_prepare">Preparing player</string>
+    <string name="tv_loading_frame">Waiting for first frame</string>
+    <string name="tv_loading_buffer">Buffering</string>
+    <string name="tv_dropped_frames">Dropped frames %1$d</string>
+    <string name="tv_insight_smart">Smart</string>
+    <string name="tv_insight_always">Always</string>
+    <string name="tv_insight_hint">Loading progress is always visible. Smart mode shows playback stats with controls, excessive frame drops or software decoding.</string>
+    <string name="tv_seek_forward">Skip forward</string>
+    <string name="tv_seek_back">Skip back</string>
+    <string name="tv_seek_seconds">%1$d s</string>
 </resources>

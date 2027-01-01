@@ -185,4 +185,13 @@ class TvPlaybackLoaderTest {
         assertEquals(6000L, currentTime)
         assertEquals(media, loader.load(request, true).getOrThrow().streams)
     }
+
+    @Test fun `foreground stage trace follows actual detail and stream path`() = runTest {
+        val stages = mutableListOf<TvLoadStage>()
+        loader(progress = { delay(800); null }).load(request, false) { stages += it }.getOrThrow()
+        assertEquals(listOf(TvLoadStage.Parallel, TvLoadStage.Stream, TvLoadStage.Position, TvLoadStage.Prepare), stages)
+        stages.clear()
+        loader().load(request.copy(cid = 0, startPositionMs = 0), false) { stages += it }.getOrThrow()
+        assertEquals(listOf(TvLoadStage.Detail, TvLoadStage.Stream, TvLoadStage.Prepare), stages)
+    }
 }

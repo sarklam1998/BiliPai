@@ -62,4 +62,18 @@
     <string name="tv_menu_related">推荐连播</string>
     <string name="tv_menu_mini">迷你进度条</string>
     <string name="tv_menu_clock">时钟</string>
+    <string name="tv_loading_info">获取视频详情</string>
+    <string name="tv_loading_parallel">获取详情与播放地址</string>
+    <string name="tv_loading_stream">获取播放地址</string>
+    <string name="tv_loading_position">同步播放进度</string>
+    <string name="tv_loading_prepare">准备播放器</string>
+    <string name="tv_loading_frame">等待首帧</string>
+    <string name="tv_loading_buffer">正在缓冲</string>
+    <string name="tv_dropped_frames">掉帧 %1$d</string>
+    <string name="tv_insight_smart">智能显示</string>
+    <string name="tv_insight_always">始终显示</string>
+    <string name="tv_insight_hint">加载时始终显示进度。智能模式在控制栏打开、掉帧异常或软件解码时显示播放信息。</string>
+    <string name="tv_seek_forward">快进时长</string>
+    <string name="tv_seek_back">快退时长</string>
+    <string name="tv_seek_seconds">%1$d 秒</string>
 </resources>

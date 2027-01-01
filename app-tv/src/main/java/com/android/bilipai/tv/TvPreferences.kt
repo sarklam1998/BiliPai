@@ -25,7 +25,7 @@ class TvPreferences(context: Context) {
         set(value) { prefs.edit().putString("filters", Json.encodeToString(value)).apply() }
     var playback: TvPlaybackOptions
         get() = runCatching {
-            Json.decodeFromString<TvPlaybackOptions>(prefs.getString("playback", null) ?: "{}")
+            playbackJson.decodeFromString<TvPlaybackOptions>(prefs.getString("playback", null) ?: "{}")
         }.getOrDefault(TvPlaybackOptions())
         set(value) { prefs.edit().putString("playback", Json.encodeToString(value)).apply() }
     var regions: List<Int>

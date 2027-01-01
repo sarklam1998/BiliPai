@@ -11,6 +11,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.geometry.Size
 import com.android.bilipai.tv.TvPlaybackOptions
+import com.android.bilipai.tv.TvLoadStage
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.android.bilipai.tv.tvMediaTransport
 import com.android.bilipai.tv.TvBufferWatch
 import kotlinx.coroutines.launch
@@ -111,13 +113,14 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val timing = remember { if (privacyMode) null else TvStartupTiming(enteredMs, android.os.SystemClock::elapsedRealtime) }
+    val stage = remember { MutableStateFlow(TvLoadStage.Detail) }
     val session = remember {
         SharedPlaybackSession(context, preferredVideoCodec = playback.codec.ifEmpty { "avc1" },
             mediaFactory = ::tvMediaTransport,
             loadControl = tvLoadControl(context),
             loadPlayback = { request, refresh ->
                 timing?.requestStarted()
-                loader.load(request, refresh).also { if (it.isSuccess) timing?.dataReady() }
+                loader.load(request, refresh) { stage.value = it }.also { if (it.isSuccess) timing?.dataReady() }
             })
     }
     val playbackState = session.state.collectAsStateWithLifecycle()
@@ -135,12 +138,11 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     var subtitleRetry by remember { mutableIntStateOf(0) }
     var subtitleInfoRetry by remember { mutableIntStateOf(0) }
     var playOnLoad by remember { mutableStateOf(!route.paused) }
-    var controls by remember { mutableStateOf(route.paused || playback.showControls) }
+    var controls by remember { mutableStateOf(route.paused) }
     var pendingSeek by remember { mutableStateOf<Long?>(null) }
     var seekFocused by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<PlayerDialog?>(null) }
     var loop by remember { mutableStateOf(false) }
-    var debug by remember { mutableStateOf(false) }
     var lastInteraction by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     val rootFocus = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
@@ -345,7 +347,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                     else {
                         if (key.action == KeyEvent.ACTION_DOWN) {
                             pendingSeek = tvSeekTarget(pendingSeek ?: state.positionMs,
-                                if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_MEDIA_REWIND) -10_000 else 10_000, state.durationMs)
+                                playback.seekStepMs(code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD), state.durationMs)
                             controls = true
                         }
                         true
@@ -392,13 +394,6 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                 else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
             }
         }, modifier = Modifier.fillMaxSize())
-        if (debug) {
-            val format = session.player.videoFormat
-            val buffered = (state.bufferedPositionMs - state.positionMs).coerceAtLeast(0L)
-            Text("${format?.width}×${format?.height} · ${format?.codecs.orEmpty()} · ${state.speed}x\n" +
-                "${stringResource(R.string.tv_menu_buffer)} ${buffered / 1000f} s · ${state.status}",
-                Modifier.align(Alignment.TopStart).padding(24.dp).background(Color.Black.copy(alpha = .72f)).padding(12.dp))
-        }
         if (danmakuEnabled && showExtras) {
             TvDanmakuOverlay(blocked = blockedDanmaku, options = playback, session = session, state = state, cid = activeCid, settings = danmakuSettings.copy(spacing = playback.dmSpacing), modifier = Modifier.fillMaxSize())
         }
@@ -538,6 +533,10 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                 }
             }
         }
+        if (dialog == null && pendingSeek == null) {
+            TvPlayerDiagnostics(session, state, stage, playback.insight, controls,
+                Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = if (controls) 202.dp else 18.dp))
+        }
     }
     fun reloadFromHere() {
         session.tick()
@@ -616,7 +615,15 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                         loop = it == 2
                         if (!loop && autoContinue != (it == 1)) toggleAutoContinue()
                     },
-                    toggle(R.string.tv_menu_debug, debug) { debug = it },
+                    menuChoice(R.string.tv_menu_debug, insightChoices(), playback.insight) {
+                        onPlayback(playback.copy(insight = it))
+                    },
+                    menuChoice(R.string.tv_seek_forward, seekChoices(), playback.forwardSeconds) {
+                        onPlayback(playback.copy(forwardSeconds = it))
+                    },
+                    menuChoice(R.string.tv_seek_back, seekChoices(), playback.backwardSeconds) {
+                        onPlayback(playback.copy(backwardSeconds = it))
+                    },
                     toggle(R.string.tv_seek_preview, playback.seekPreview) { onPlayback(playback.copy(seekPreview = it)) },
                     toggle(R.string.tv_menu_mini, playback.miniProgress) { onPlayback(playback.copy(miniProgress = it)) },
                     toggle(R.string.tv_menu_clock, playback.clock) { onPlayback(playback.copy(clock = it)) },

@@ -30,6 +30,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val STREAM_TTL_MS = 60_000L
 internal const val TV_HISTORY_GRACE_MS = 250L
 
+internal enum class TvLoadStage { Detail, Parallel, Stream, Position, Prepare }
+
 internal data class TvPlaybackAccount(val scope: String, val generation: Long)
 
 private data class DetailKey(val account: TvPlaybackAccount, val bvid: String, val aid: Long, val cid: Long)
@@ -150,7 +152,7 @@ internal class TvPlaybackLoader(
         position(Part(account(), info.bvid, info.cid))
     }
 
-    suspend fun load(request: SharedPlaybackRequest, refresh: Boolean): Result<LoadedPlayback> = withContext(io) {
+    suspend fun load(request: SharedPlaybackRequest, refresh: Boolean, stage: (TvLoadStage) -> Unit = {}): Result<LoadedPlayback> = withContext(io) {
         attempt {
             coroutineScope {
                 val owner = account()
@@ -161,17 +163,21 @@ internal class TvPlaybackLoader(
                 val early = if (!refresh && request.bvid.startsWith("BV", true) && knownCid > 0) {
                     async { attempt { fetch(key(guessed)) } }
                 } else null
+                stage(if (early == null) TvLoadStage.Detail else TvLoadStage.Parallel)
                 val info = resolveDetail(request.bvid, request.aid, request.cid).getOrThrow()
                 val part = Part(owner, info.bvid, info.cid)
                 if (part != guessed) early?.cancel()
                 if (refresh) streams.invalidate(key(part))
                 val progress = if (request.startPositionMs == null) async { position(part) } else null
                 try {
+                    stage(TvLoadStage.Stream)
                     val data = attempt {
                         if (part == guessed && early != null) early.await().getOrThrow() else fetch(key(part))
                     }.getOrElse { throw PlaybackLoadException(info, it) }
+                    if (progress != null && !progress.isCompleted) stage(TvLoadStage.Position)
                     val serverMs = progress?.let { withTimeoutOrNull(TV_HISTORY_GRACE_MS) { it.await() } }
                     check(owner == account()) { "Playback account changed" }
+                    stage(TvLoadStage.Prepare)
                     LoadedPlayback(info, data, serverMs)
                 } finally {
                     progress?.cancel()
