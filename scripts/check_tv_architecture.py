@@ -49,16 +49,27 @@ for resource, dimensions in {'banner': (160, 90), 'icon': (48, 48)}.items():
         require(data.startswith(b'\x89PNG\r\n\x1a\n') and len(data) == 26 and
                 struct.unpack('>II', data[16:24]) == expected and data[25] == 2,
                 f'Expected RGB {expected} launcher artwork at {path}')
-activities = application.findall('activity')
-launchers = [activity for activity in activities if {
-    category.get(ANDROID + 'name') for category in activity.findall('intent-filter/category')
-} >= {'android.intent.category.LEANBACK_LAUNCHER', 'android.intent.category.LAUNCHER'}]
-require(len(launchers) == 1, 'TV needs one ordinary and Leanback launcher activity')
+banner = application.get(ANDROID + 'banner')
+require(application.get(ANDROID + 'logo') == banner, 'TV application logo must use the banner')
+categories = {'android.intent.category.LEANBACK_LAUNCHER', 'android.intent.category.LAUNCHER'}
+launchers = []
+for activity in application.findall('activity') + application.findall('activity-alias'):
+    for intent in activity.findall('intent-filter'):
+        matched = categories.intersection(c.get(ANDROID + 'name') for c in intent.findall('category'))
+        if not matched:
+            continue
+        require(len(matched) == 1, 'TV launcher categories need separate intent filters')
+        require(any(a.get(ANDROID + 'name') == 'android.intent.action.MAIN' for a in intent.findall('action')),
+                'Missing MAIN action on TV launcher')
+        require(intent.get(ANDROID + 'icon') == banner, 'Launcher match must resolve to the TV banner')
+        launchers.extend((category, activity) for category in matched)
+require(len(launchers) == 2 and {c for c, _ in launchers} == categories and launchers[0][1] is launchers[1][1],
+        'TV needs one activity handling both ordinary and Leanback launch')
 if launchers:
-    for resource in ('banner', 'icon'):
-        require(launchers[0].get(ANDROID + resource) == application.get(ANDROID + resource),
-                'Leanback must declare the application ' + resource)
-    require(launchers[0].get(ANDROID + 'screenOrientation') == 'landscape', 'TV must start in landscape')
+    activity = launchers[0][1]
+    for resource in ('banner', 'icon', 'logo'):
+        require(activity.get(ANDROID + resource) == banner, 'TV activity must use the banner as its ' + resource)
+    require(activity.get(ANDROID + 'screenOrientation') == 'landscape', 'TV must start in landscape')
 features = {feature.get(ANDROID + 'name'): feature.get(ANDROID + 'required', 'true') for feature in manifest.findall('uses-feature')}
 for feature in ('android.hardware.touchscreen', 'android.hardware.camera', 'android.software.leanback'):
     require(features.get(feature) == 'false', 'Unsupported required hardware: ' + feature)
