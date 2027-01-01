@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.geometry.Size
 import com.android.bilipai.tv.TvPlaybackOptions
+import com.android.bilipai.tv.TvMediaCache
 import com.android.bilipai.tv.tvLoadControl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,7 +87,7 @@ private enum class PlayerDialog { Quality, Speed, Episodes, Audio, Language, Sub
 
 @Composable
 internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Boolean, danmakuEnabled: Boolean,
-    loader: com.android.bilipai.tv.TvPlaybackLoader,
+    loader: com.android.bilipai.tv.TvPlaybackLoader, privacyMode: Boolean,
     nextRelated: suspend (String) -> VideoItem?, onPlayRelated: (SharedPlaybackState, VideoItem) -> Unit,
     sponsorOptions: com.android.bilipai.tv.TvSponsorOptions? = null,
     blockedDanmaku: String, playback: TvPlaybackOptions, onToggleDanmaku: () -> Unit,
@@ -96,6 +97,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     val owner = LocalLifecycleOwner.current
     val session = remember {
         SharedPlaybackSession(context, preferredVideoCodec = playback.codec.ifEmpty { "avc1" },
+            mediaFactory = TvMediaCache.factory(context, privacyMode),
             loadControl = tvLoadControl(context), loadPlayback = loader::load)
     }
     val playbackState = session.state.collectAsStateWithLifecycle()

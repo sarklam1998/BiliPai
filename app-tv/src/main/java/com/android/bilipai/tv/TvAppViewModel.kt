@@ -161,6 +161,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     private val recent = RecentPlaybackStore(application)
     internal val playbackLoader = TvPlaybackLoader(viewModelScope)
     private var warmup: Job? = null
+    private var mediaWarmup: Job? = null
     private var warmPart: Pair<String, Long>? = null
     private val stack = runCatching {
         Json.decodeFromString<List<TvRoute>>(savedState.get<String>("routes") ?: "[]")
@@ -508,6 +509,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
 
     private fun loadRoute() {
         val route = mutableState.value.route
+        mediaWarmup?.cancel()
         if (route.screen != TvScreen.Player || warmPart != (route.bvid to route.cid)) {
             warmup?.cancel()
             warmPart = null
@@ -716,12 +718,21 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     private fun loadDetailExtras(info: ViewInfo, ticket: Long) {
         detailExtrasJob?.cancel()
         warmup?.cancel()
+        mediaWarmup?.cancel()
         if (!state.value.privacyMode) {
             warmPart = info.bvid to info.cid
             val quality = state.value.quality
+            val codec = state.value.playback.codec.ifEmpty { "avc1" }
             warmup = viewModelScope.launch {
                 launch { playbackLoader.prefetchHistory(info) }
-                playbackLoader.prefetch(info.bvid, info.cid, quality)
+                val streams = playbackLoader.prefetch(info.bvid, info.cid, quality)
+                if (streams != null && ticket == revision) {
+                    mediaWarmup = viewModelScope.launch(Dispatchers.IO) {
+                        // Skip the download when the viewer immediately leaves or starts playing.
+                        delay(250L)
+                        TvMediaCache.prefetch(getApplication(), streams, quality, codec)
+                    }
+                }
             }
         }
         mutableState.update { it.copy(related = emptyList(), relatedLoading = true, creator = null) }
@@ -859,6 +870,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
 
     fun signOut() = viewModelScope.launch {
         warmup?.cancel()
+        mediaWarmup?.cancel()
         playbackLoader.clear()
         accountJob?.cancel(); accountRevision++
         qrJob?.cancel()
