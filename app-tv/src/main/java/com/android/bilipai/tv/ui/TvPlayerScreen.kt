@@ -369,7 +369,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
             keepScreenOn = true
         } }, update = { it.player = session.player; it.keepScreenOn = state.playing }, modifier = Modifier.fillMaxSize())
         if (danmakuEnabled && showExtras) {
-            TvDanmakuOverlay(blocked = blockedDanmaku, session = session, state = state, cid = activeCid, settings = danmakuSettings, modifier = Modifier.fillMaxSize())
+            TvDanmakuOverlay(blocked = blockedDanmaku, options = playback, session = session, state = state, cid = activeCid, settings = danmakuSettings.copy(spacing = playback.dmSpacing), modifier = Modifier.fillMaxSize())
         }
         val sponsorMessage = skipPrompt?.let { stringResource(R.string.tv_sponsor_prompt, it.categoryName) }
             ?: sponsor.notice

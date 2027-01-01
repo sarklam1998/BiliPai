@@ -6,6 +6,11 @@ import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import com.android.bilipai.tv.TvPlaybackOptions
+import com.android.purebilibili.danmaku.engine.DanmakuItem
+import com.android.purebilibili.danmaku.engine.DANMAKU_LAYER_TOP
+import com.android.purebilibili.danmaku.engine.DANMAKU_LAYER_BOTTOM
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +51,7 @@ data class TvDanmakuSettings(
     val textSizeDp: Float = TV_DANMAKU_BASE_TEXT_SIZE_DP,
     val opacity: Float = TV_DANMAKU_DEFAULT_OPACITY,
     val speedScale: Float = 1f,
+    val spacing: Int = 1,
 ) {
     companion object {
         val TEXT_SIZE_OPTIONS = listOf(16f, 20f, 26f)
@@ -104,7 +110,7 @@ internal fun resolveTvDanmakuMinimumLines(displayArea: Float): Int = when {
 
 /** 半屏带内的可见行数：估算行距并受视口行预算约束（镜像手机端算法）。 */
 internal fun resolveTvDanmakuLineCount(viewportHeightPx: Int, displayArea: Float, textSizePx: Float): Int {
-    val area = displayArea.coerceIn(0.25f, 1f)
+    val area = displayArea.coerceIn(0f, 1f)
     val visibleHeightPx = viewportHeightPx * area
     if (visibleHeightPx <= 0f || textSizePx <= 0f) return 0
     val lineHeightPx = textSizePx * TV_DANMAKU_LINE_HEIGHT_MULTIPLIER
@@ -134,7 +140,13 @@ private fun buildTvDanmakuRenderConfig(
         scrollDurationMs = (TV_DANMAKU_SCROLL_DURATION_MS / settings.speedScale).toLong().coerceIn(2_000L, 30_000L),
         lineHeightPx = textSizePx * TV_DANMAKU_LINE_HEIGHT_MULTIPLIER,
         lineMarginPx = 0f,
-        lineCount = resolveTvDanmakuLineCount(viewportHeightPx, settings.displayArea, textSizePx),
+        lineCount = resolveTvDanmakuLineCount(viewportHeightPx, settings.displayArea, textSizePx).let { lines ->
+            when (settings.spacing) {
+                0 -> (lines + 1) / 2
+                2 -> (lines * 1.3f).toInt()
+                else -> lines
+            }
+        },
         topMarginPx = 0f,
         bottomMarginPx = 0f,
         pinnedDurationMs = TV_DANMAKU_PINNED_DURATION_MS,
@@ -145,11 +157,12 @@ private fun buildTvDanmakuRenderConfig(
 /**
  * TV 弹幕覆盖层。渲染器、解析器与读取缓存全部来自共享模块（:danmaku-engine、:core-data），
  * 这里只做遥控器语境的编排：被动覆盖层不抢焦点，播放/暂停/seek/倍速同步到引擎。
- * 高级弹幕（BAS）、指令弹幕与屏蔽词规则是手机端 Overlay 能力，TV 暂不渲染。
+ * 高级弹幕（BAS）与指令弹幕是手机端 Overlay 能力，TV 暂不渲染。
  */
 @Composable
 internal fun TvDanmakuOverlay(
     blocked: String,
+    options: TvPlaybackOptions,
     session: SharedPlaybackSession,
     state: SharedPlaybackState,
     cid: Long,
@@ -179,24 +192,46 @@ internal fun TvDanmakuOverlay(
         modifier = modifier,
     )
 
-    // 加载当前 cid 的全部分段。duration 变化（切 P）会触发重载；仓库层有字节缓存，重载代价低。
-    // segmentIndices 仅作引擎窗口簿记，TV 走 replaceWindow 全量时间线，不依赖其连续性。
-    LaunchedEffect(renderView, cid, state.durationMs, blocked) {
+    // Each file covers six minutes. Start with the active one and cross a boundary only near a seek or transition.
+    val window = tvDanmakuWindow(state.positionMs, state.durationMs)
+    val parsed = remember(cid, options.dmWeight > 0) { mutableStateMapOf<Int, List<DanmakuItem>>() }
+    LaunchedEffect(cid, window, options.dmWeight > 0) {
+        if (cid <= 0L) return@LaunchedEffect
+        parsed.keys.toList().filterNot(window::contains).forEach { parsed.remove(it) }
+        for (index in window) {
+            if (index in parsed) continue
+            try {
+                val bytes = DanmakuContentRepository.getDanmakuSegment(cid, index, requireWeights = options.dmWeight > 0)
+                    ?: continue
+                parsed[index] = withContext(Dispatchers.Default) {
+                    val segment = DanmakuParser.parseProtobuf(listOf(bytes))
+                    if (segment.serverDisabled) emptyList() else segment.standardList
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A missing comment segment must never interrupt playback.
+            }
+        }
+    }
+    val chunks = window.sorted().mapNotNull { index -> parsed[index]?.let { index to it } }
+    LaunchedEffect(renderView, cid, chunks, blocked, options.dmTypes, options.dmWeight) {
         val view = renderView ?: return@LaunchedEffect
-        if (cid <= 0L || state.durationMs <= 0L) return@LaunchedEffect
         val engine = view.engine
         if (loadedCid != cid) engine.clear()
-        val segments = withContext(Dispatchers.IO) {
-            DanmakuContentRepository.getDanmakuSegments(cid, state.durationMs)
-        }
         val items = withContext(Dispatchers.Default) {
-            val parsed = DanmakuParser.parseProtobuf(segments)
-            if (parsed.serverDisabled) return@withContext emptyList()
-            if (blocked.isBlank()) return@withContext parsed.standardList
             val matches = com.android.bilipai.tv.keywordMatcher(blocked)
-            parsed.standardList.filterNot { matches(it.mergedOriginalText ?: it.text.orEmpty()) }
+            chunks.flatMap { it.second }.filter { item ->
+                val flag = when (item.layerType) {
+                    DANMAKU_LAYER_TOP -> 2
+                    DANMAKU_LAYER_BOTTOM -> 4
+                    else -> 1
+                }
+                options.dmTypes and flag != 0 && item.weight >= options.dmWeight &&
+                    (blocked.isBlank() || !matches(item.mergedOriginalText ?: item.text.orEmpty()))
+            }
         }
-        if (items.isEmpty()) { engine.clear(); return@LaunchedEffect }
+        if (items.isEmpty()) { engine.clear(); loadedCid = 0; return@LaunchedEffect }
         engine.updateConfig(
             buildTvDanmakuRenderConfig(
                 viewportHeightPx = view.height,
@@ -207,8 +242,8 @@ internal fun TvDanmakuOverlay(
         )
         engine.replaceWindow(
             DanmakuWindow(
-                anchorSegment = 1,
-                segmentIndices = (1..segments.size).toList(),
+                anchorSegment = window.first(),
+                segmentIndices = chunks.map { it.first },
                 items = items,
             ),
             player.currentPosition,
@@ -242,7 +277,7 @@ internal fun TvDanmakuOverlay(
     }
 
     // 漂移校正与倍速配置跟进；引擎对相同配置幂等
-    LaunchedEffect(renderView, loadedCid, cid, state.playing) {
+    LaunchedEffect(renderView, loadedCid, cid, state.playing, settings) {
         val view = renderView ?: return@LaunchedEffect
         if (!state.playing || loadedCid == 0L || loadedCid != cid) return@LaunchedEffect
         while (isActive) {
@@ -272,5 +307,17 @@ internal fun TvDanmakuOverlay(
                 settings = settings,
             )
         )
+    }
+}
+
+internal fun tvDanmakuWindow(positionMs: Long, durationMs: Long): List<Int> {
+    if (durationMs <= 0) return emptyList()
+    val length = DanmakuContentRepository.DANMAKU_SEGMENT_DURATION_MS
+    val position = positionMs.coerceIn(0, durationMs - 1)
+    val segment = (position / length).toInt() + 1
+    return when {
+        position % length < 10_000 && segment > 1 -> listOf(segment, segment - 1)
+        position % length >= length - 20_000 && segment * length < durationMs -> listOf(segment, segment + 1)
+        else -> listOf(segment)
     }
 }

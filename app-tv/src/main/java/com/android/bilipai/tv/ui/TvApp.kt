@@ -3,6 +3,7 @@
 package com.android.bilipai.tv.ui
 
 import androidx.compose.ui.res.stringResource
+import androidx.tv.material3.Tab
 import com.android.bilipai.tv.R
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedVisibility
@@ -452,7 +453,7 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                 androidx.tv.material3.TabRow(selectedTabIndex = if (users) 1 else 0) {
                     listOf(R.string.tv_filter_video, R.string.tv_search_user).forEachIndexed { index, label ->
                         val selected = users == (index == 1)
-                        androidx.tv.material3.Tab(selected = selected,
+                        Tab(selected = selected,
                             modifier = (if (selected) Modifier.focusRequester(contentFocus) else Modifier).tvReturnFocus(),
                             onFocus = {}, onClick = { model.switchSearchType(index == 1) }) {
                             Text(stringResource(label), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),

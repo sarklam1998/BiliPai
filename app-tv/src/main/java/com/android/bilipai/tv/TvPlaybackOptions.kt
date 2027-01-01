@@ -12,9 +12,16 @@ data class TvPlaybackOptions(
     val clock: Boolean = false,
     val autoRelated: Boolean = false,
     val showControls: Boolean = false,
+    val dmTypes: Int = 7,
+    val dmWeight: Int = 0,
+    val dmSpacing: Int = 1,
+    val subtitleSize: Int = 20,
+    val subtitleOpacity: Int = 60,
+    val subtitleBottom: Int = 40,
+    val aspect: Int = 0,
 ) {
     companion object {
-        val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+        val speeds = (1..12).map { it / 4f }
         val codecs = listOf(VideoDecodeFormat.AVC, VideoDecodeFormat.HEVC, VideoDecodeFormat.AV1)
     }
 }
