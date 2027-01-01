@@ -98,4 +98,5 @@
     <string name="tv_unlike">Remove like</string>
     <string name="tv_empty_message">Enter a message</string>
     <string name="tv_jump_creator">View creator</string>
+    <string name="tv_subscribed_folders">Subscribed folders and collections</string>
 </resources>

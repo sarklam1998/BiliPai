@@ -98,4 +98,5 @@
     <string name="tv_unlike">取消讚</string>
     <string name="tv_empty_message">請輸入內容</string>
     <string name="tv_jump_creator">查看 UP 主</string>
+    <string name="tv_subscribed_folders">訂閱的收藏夾與合集</string>
 </resources>

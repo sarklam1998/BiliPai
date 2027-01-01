@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import androidx.tv.material3.MaterialTheme
+import com.android.bilipai.tv.tvFolderKey
 import com.android.bilipai.tv.TvCatalogState
 import com.android.bilipai.tv.ui.components.TvAppButton
 import com.android.bilipai.tv.ui.components.TvNavigationItem
@@ -50,7 +51,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun TvListToolbar(catalog: TvCatalogState, onFilter: (String, Int) -> Unit, onManage: () -> Unit,
     switchOrder: () -> Unit, onClear: () -> Unit, history: Boolean, watchLater: Boolean, favorites: Boolean = false,
-    historyFilter: String = "all", onHistoryFilter: (String) -> Unit = {},
+    canManage: Boolean = true, historyFilter: String = "all", onHistoryFilter: (String) -> Unit = {},
     favoriteOrder: String = "mtime", onFavoriteOrder: (String) -> Unit = {}) {
     val interactive = LocalTvInteractive.current
     var query by remember(catalog.keyword) { mutableStateOf(catalog.keyword) }
@@ -93,7 +94,7 @@ internal fun TvListToolbar(catalog: TvCatalogState, onFilter: (String, Int) -> U
                     "view" -> R.string.tv_fav_order_view; "pubtime" -> R.string.tv_fav_order_pubtime; else -> R.string.tv_fav_order_mtime
                 })))
             }
-            TvNavigationItem(catalog.managing, onManage) { Text(stringResource(if (catalog.managing) R.string.tv_action_done_managing else R.string.tv_action_manage)) }
+            if (canManage) TvNavigationItem(catalog.managing, onManage) { Text(stringResource(if (catalog.managing) R.string.tv_action_done_managing else R.string.tv_action_manage)) }
             if (history && catalog.managing) TvAppButton(onClear) { Text(stringResource(R.string.tv_action_clear_history)) }
         }
         if (catalog.managing) Text(stringResource(R.string.tv_manage_mode_hint), style = MaterialTheme.typography.bodyMedium)
@@ -101,6 +102,42 @@ internal fun TvListToolbar(catalog: TvCatalogState, onFilter: (String, Int) -> U
     if (orderDialog) TvChoiceDialog(stringResource(R.string.tv_fav_order_dialog_title), listOf("mtime" to stringResource(R.string.tv_fav_order_mtime), "view" to stringResource(R.string.tv_fav_order_view), "pubtime" to stringResource(R.string.tv_fav_order_pubtime)),
         onDismiss = { orderDialog = false }, onChoose = { orderDialog = false; onFavoriteOrder(it) },
         selectedValue = favoriteOrder)
+}
+
+@Composable
+internal fun TvFolderGrid(
+    catalog: TvCatalogState, navigation: FocusRequester, onMore: () -> Unit,
+    onOpen: (FavFolder) -> Unit, onFocused: (String) -> Unit, modifier: Modifier,
+) {
+    val interactive = LocalTvInteractive.current
+    val entry = remember { resolveTvFocusIndex(catalog.folders.map { it.tvFolderKey() },
+        catalog.focusedId, catalog.focusedIndex) ?: 0 }
+    val scroll = rememberLazyGridState(initialFirstVisibleItemIndex = entry)
+    val focus = remember { FocusRequester() }
+    val restore = remember { catalog.focusedId != null }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = (maxWidth.value / 190f).toInt().coerceIn(1, 4)
+        LazyVerticalGrid(GridCells.Fixed(columns), state = scroll, contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+            itemsIndexed(catalog.folders, key = { _, folder -> folder.tvFolderKey() }) { index, folder ->
+                TvAppCard({ onOpen(folder) }, Modifier.fillMaxWidth()
+                    .then(if (index == entry) Modifier.focusRequester(focus) else Modifier)
+                    .focusProperties { if (index % columns == 0) left = navigation }
+                    .onFocusChanged { if (it.isFocused) onFocused(folder.tvFolderKey()) }) {
+                    AsyncImage(FormatUtils.fixImageUrl(folder.cover), null, Modifier.fillMaxWidth().aspectRatio(1.6f),
+                        contentScale = ContentScale.Crop)
+                    Text(stringResource(R.string.tv_folder_count_format, folder.title, folder.media_count),
+                        Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (catalog.hasMore) item(span = { GridItemSpan(maxLineSpan) }) {
+                TvAppButton(onMore, isLoading = catalog.loading) { Text(stringResource(R.string.tv_action_load_next_page)) }
+            }
+        }
+        LaunchedEffect(scroll, interactive) {
+            if (interactive && restore) focus.requestFocus()
+        }
+    }
 }
 
 @Composable

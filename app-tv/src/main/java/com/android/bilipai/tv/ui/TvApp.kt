@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import android.view.KeyEvent
+import com.android.bilipai.tv.tvRoute
 import com.android.bilipai.tv.canAppend
 import com.android.bilipai.tv.TV_RECOMMENDED
 import com.android.bilipai.tv.TV_POPULAR
@@ -72,6 +73,9 @@ import com.android.purebilibili.data.model.resolveVideoDisplayProgressState
 import com.android.purebilibili.data.model.resolveWatchLaterDisplayProgressState
 import com.android.purebilibili.data.model.response.VideoItem
 import com.android.purebilibili.data.repository.SearchOrder
+import com.android.purebilibili.data.repository.SearchUpOrder
+import com.android.purebilibili.data.repository.SearchUserType
+import com.android.purebilibili.data.repository.SearchOrderSort
 import com.android.purebilibili.data.repository.SearchDuration
 
 @Composable
@@ -330,7 +334,7 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         val removeLabel = stringResource(R.string.tv_action_remove_from_list)
         val options = buildList {
             add("open" to openLabel)
-            if (state.route.screen == TvScreen.WatchLater) { add("copy" to copyLabel); add("move" to moveLabel) }
+            if (state.route.screen == TvScreen.WatchLater || state.route.editableFolder) { add("copy" to copyLabel); add("move" to moveLabel) }
             add("remove" to removeLabel)
         }
         TvChoiceDialog(item.title, options,
@@ -352,6 +356,15 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         onDismiss = { clearConfirm = false }, onChoose = { model.clearHistory() })
     // 搜索筛选：数据层 SearchRepository 参数现成，这里只做遥控器选择；变更后重置分页。
     when (searchFilterDialog) {
+        "userOrder" -> TvChoiceDialog(stringResource(R.string.tv_dialog_sort),
+            SearchUpOrder.entries.map { it to it.displayName }, { searchFilterDialog = null },
+            { model.updateUserFilter(order = it) }, state.catalog.userOrder)
+        "userSort" -> TvChoiceDialog(stringResource(R.string.tv_dialog_sort),
+            SearchOrderSort.entries.map { it to it.displayName }, { searchFilterDialog = null },
+            { model.updateUserFilter(sort = it) }, state.catalog.userSort)
+        "userType" -> TvChoiceDialog(stringResource(R.string.tv_menu_type),
+            SearchUserType.entries.map { it to it.displayName }, { searchFilterDialog = null },
+            { model.updateUserFilter(type = it) }, state.catalog.userType)
         "order" -> TvChoiceDialog(stringResource(R.string.tv_dialog_sort), SearchOrder.entries.map { it to it.tvLocalizedLabel() },
             onDismiss = { searchFilterDialog = null },
             onChoose = { searchFilterDialog = null; model.updateSearchFilter(order = it) },
@@ -426,11 +439,21 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                 }
             }
         }
-        if (personal) {
+        if (screen == TvScreen.Folders) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                TvTextTab(stringResource(R.string.tv_screen_folders), !state.catalog.subscribedFolders) {
+                    model.switchFolders(false)
+                }
+                TvTextTab(stringResource(R.string.tv_subscribed_folders), state.catalog.subscribedFolders) {
+                    model.switchFolders(true)
+                }
+            }
+        }
+        if (personal && !state.route.collection) {
             TvListToolbar(state.catalog, model::filterList, model::toggleManagement,
                 switchOrder = model::switchWatchOrder, onClear = { clearConfirm = true }, history = state.route.screen == TvScreen.History,
                 watchLater = state.route.screen == TvScreen.WatchLater, favorites = state.route.screen == TvScreen.Favorites,
-                historyFilter = state.catalog.historyFilter, onHistoryFilter = model::updateHistoryFilter,
+                canManage = !state.route.subscribed, historyFilter = state.catalog.historyFilter, onHistoryFilter = model::updateHistoryFilter,
                 favoriteOrder = state.catalog.favoriteOrder, onFavoriteOrder = model::updateFavoriteOrder)
         }
         if (state.route.screen == TvScreen.Popular) TvPopularFilters(state, model)
@@ -445,7 +468,13 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                         model.switchSearchType(index == 1)
                     }
                 }
-                if (!users) {
+                if (users) {
+                    TvAppButton({ searchFilterDialog = "userOrder" }) { Text(state.catalog.userOrder.displayName) }
+                    if (state.catalog.userOrder != SearchUpOrder.DEFAULT) {
+                        TvAppButton({ searchFilterDialog = "userSort" }) { Text(state.catalog.userSort.displayName) }
+                    }
+                    TvAppButton({ searchFilterDialog = "userType" }) { Text(state.catalog.userType.displayName) }
+                } else {
                     TvAppButton({ searchFilterDialog = "order" }) { Text(state.catalog.searchOrder.tvLocalizedLabel()) }
                     TvAppButton({ searchFilterDialog = "duration" }) { Text(state.catalog.searchDuration.tvLocalizedLabel()) }
                 }
@@ -468,36 +497,9 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         }
         when {
             state.route.screen == TvScreen.Folders && state.catalog.folders.isNotEmpty() -> {
-                val first = remember { FocusRequester() }
-                val restoreIndex = remember(state.catalog.folders) {
-                    resolveTvFocusIndex(state.catalog.folders.map { "folder:${it.id}" }, state.catalog.focusedId, 0)
-                }
-                LaunchedEffect(first, interactive) { if (interactive && state.catalog.focusedId != null) first.requestFocus() }
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val columns = (maxWidth.value / 190f).toInt().coerceIn(1, 4)
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        state.catalog.folders.chunked(columns).forEachIndexed { row, folders ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                repeat(columns) { col ->
-                                    val folder = folders.getOrNull(col)
-                                    val index = row * columns + col
-                                    if (folder == null) Box(Modifier.weight(1f))
-                                    else com.android.bilipai.tv.ui.components.TvAppCard({ model.navigate(TvRoute(TvScreen.Favorites, folderId = folder.id, label = folder.title)) },
-                                        Modifier.weight(1f)
-                                            .then(if (index == restoreIndex) Modifier.focusRequester(first) else Modifier)
-                                            .focusProperties { if (col == 0) left = navigationFocus }
-                                            .onFocusChanged { if (it.isFocused) model.focusItem("folder:${folder.id}", state.route.key) }) {
-                                        AsyncImage(FormatUtils.fixImageUrl(folder.cover), null, Modifier.fillMaxWidth().aspectRatio(1.6f),
-                                            contentScale = ContentScale.Crop)
-                                        Text(stringResource(R.string.tv_folder_count_format, folder.title, folder.media_count),
-                                            Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                TvFolderGrid(state.catalog, navigationFocus, model::loadMore,
+                    onOpen = { folder -> model.navigate(folder.tvRoute()) },
+                    onFocused = { model.focusItem(it, state.route.key) }, modifier = Modifier.weight(1f))
             }
             (search || state.route.screen == TvScreen.Followings) && state.catalog.users.isNotEmpty() -> {
                 TvFollowingList(state.catalog, if (search) remember { FocusRequester() } else contentFocus, navigationFocus,

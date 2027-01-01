@@ -38,6 +38,9 @@ import com.android.purebilibili.data.repository.HistoryRepository
 import com.android.purebilibili.data.repository.QrLoginRepository
 import com.android.purebilibili.data.repository.SearchRepository
 import com.android.purebilibili.data.repository.SearchOrder
+import com.android.purebilibili.data.repository.SearchUpOrder
+import com.android.purebilibili.data.repository.SearchOrderSort
+import com.android.purebilibili.data.repository.SearchUserType
 import com.android.purebilibili.data.repository.SearchDuration
 import com.android.purebilibili.data.repository.SessionRepository
 import com.android.purebilibili.data.repository.SharedContentRepository
@@ -65,10 +68,22 @@ enum class TvScreen { Home, Popular, Region, Following, Followings, Space, Searc
 data class TvRoute(
     val screen: TvScreen = TvScreen.Home, val bvid: String = "", val aid: Long = 0,
     val cid: Long = 0, val folderId: Long = 0, val label: String = "",
+    val subscribed: Boolean = false, val collection: Boolean = false,
     val mid: Long = 0, val startPositionMs: Long? = null, val paused: Boolean = false, val speed: Float = 1f,
 ) {
-    val key: String get() = "$screen:$bvid:$aid:$cid:$folderId:$mid"
+    val key: String get() = "$screen:$bvid:$aid:$cid:$folderId:$mid" + when {
+        collection -> ":collection"
+        subscribed -> ":subscribed"
+        else -> ""
+    }
+
+    val editableFolder: Boolean get() = screen == TvScreen.Favorites && !subscribed && !collection && folderId > 0
 }
+
+internal fun FavFolder.tvFolderKey() = "folder:$id:$type"
+
+internal fun FavFolder.tvRoute() = TvRoute(TvScreen.Favorites, folderId = id, label = title,
+    subscribed = source == com.android.purebilibili.data.model.response.FavFolderSource.SUBSCRIBED, collection = type == 21)
 
 internal const val TV_RECOMMENDED = 0
 internal const val TV_POPULAR = -1
@@ -90,6 +105,10 @@ data class TvCatalogState(
     val offset: String = "", val users: List<FollowingUser> = emptyList(), val space: SpaceUserInfo? = null,
     val keyword: String = "", val viewed: Int = 0, val managing: Boolean = false,
     val searchUsers: Boolean = false,
+    val userOrder: SearchUpOrder = SearchUpOrder.DEFAULT,
+    val userSort: SearchOrderSort = SearchOrderSort.DESC,
+    val userType: SearchUserType = SearchUserType.ALL,
+    val subscribedFolders: Boolean = false,
     val searchOrder: SearchOrder = SearchOrder.TOTALRANK, val searchDuration: SearchDuration = SearchDuration.ALL,
     // 历史类型筛选（all/video/pgc/live/article，与移动端 HistoryContentFilter 同值）；收藏夹内排序（mtime/view/pubtime）
     val historyFilter: String = "all", val favoriteOrder: String = "mtime",
@@ -599,7 +618,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         val catalog = page.catalog
         val items = if (catalog.homeTab == TV_CONTINUE) page.continuing else catalog.items
         val index = if (id.startsWith("up:")) catalog.users.indexOfFirst { "up:${it.mid}" == id }
-            else if (id.startsWith("folder:")) catalog.folders.indexOfFirst { "folder:${it.id}" == id }
+            else if (id.startsWith("folder:")) catalog.folders.indexOfFirst { it.tvFolderKey() == id }
             else items.indexOfFirst { it.tvId() == id }
         mutableState.update { it.copy(catalog = catalog.copy(focusedId = id, focusedIndex = index.coerceAtLeast(0)), resumeAction = null) }
         focusWarmup?.cancel()
@@ -748,7 +767,8 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                     TvScreen.Region -> VideoCatalogRepository.getRegionVideos(tid = previous.regionTid, page = page).getOrThrow()
                         .also { hasMore = it.size >= 30 }
                     TvScreen.Search -> if (previous.searchUsers) {
-                        val (matches, info) = SearchRepository.searchUp(query, page).getOrThrow()
+                        val (matches, info) = SearchRepository.searchUp(query, page, order = previous.userOrder,
+                            orderSort = previous.userSort, userType = previous.userType).getOrThrow()
                         val creators = matches.filter { it.mid > 0 }.map {
                             FollowingUser(mid = it.mid, uname = it.uname, face = it.upic, sign = it.usign)
                         }
@@ -781,12 +801,25 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                         }
                     }
                     TvScreen.Folders -> {
-                        val account = SessionRepository.account().getOrThrow() ?: throw ContentRequestException(-101, "")
-                        folders = FavoriteRepository.getFavFolders(account.mid).getOrThrow(); hasMore = false; emptyList()
+                        val mid = TokenManager.midCache ?: SessionRepository.account().getOrThrow()?.mid
+                            ?: throw ContentRequestException(-101, "")
+                        if (previous.subscribedFolders) {
+                            val result = FavoriteRepository.getCollectedFavFolders(mid, pn = page).getOrThrow()
+                            val existing = if (reset) emptyList() else previous.folders
+                            folders = (existing + result.folders).distinctBy { it.id to it.type }
+                            hasMore = folders.size > existing.size && folders.size < result.totalCount
+                        } else {
+                            folders = FavoriteRepository.getFavFolders(mid).getOrThrow()
+                            hasMore = false
+                        }
+                        emptyList()
                     }
-                    TvScreen.Favorites -> FavoriteRepository.getFavoriteList(mediaId = route.folderId, pn = page,
-                        keyword = previous.keyword.takeIf { it.isNotBlank() }, order = previous.favoriteOrder).getOrThrow().let {
-                        hasMore = it.has_more; it.medias.orEmpty().filter { item -> item.type == 2 }.map { item -> item.toVideoItem() }
+                    TvScreen.Favorites -> (if (route.collection) FavoriteRepository.getFavoriteSeasonList(route.folderId, page)
+                        else FavoriteRepository.getFavoriteList(mediaId = route.folderId, pn = page,
+                            keyword = previous.keyword.takeIf { it.isNotBlank() }, order = previous.favoriteOrder)).getOrThrow().let {
+                        hasMore = it.has_more
+                        it.medias.orEmpty().filter { item -> item.type == 2 || (route.collection && item.bvid.isNotBlank()) }
+                            .map { item -> item.toVideoItem() }
                     }
                     TvScreen.WatchLater -> WatchLaterRepository.getPage(page, viewed = previous.viewed, keyword = previous.keyword, ascending = previous.oldestFirst).getOrThrow().let {
                         hasMore = it.hasMore; it.items
@@ -1135,12 +1168,22 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
             mutableState.update { it.copy(favoriteSaved = true) }; feedback(str(R.string.tv_feedback_favorites_updated))
         }
     }
-    fun toggleManagement() = mutableState.update { it.copy(catalog = it.catalog.copy(managing = !it.catalog.managing)) }
+    fun switchFolders(subscribed: Boolean) {
+        if (state.value.route.screen != TvScreen.Folders || state.value.catalog.subscribedFolders == subscribed) return
+        mutableState.update { it.copy(catalog = TvCatalogState(subscribedFolders = subscribed)) }
+        loadCatalog(reset = true)
+    }
+
+    fun toggleManagement() = mutableState.update {
+        if (it.route.screen == TvScreen.Favorites && !it.route.editableFolder) it
+        else it.copy(catalog = it.catalog.copy(managing = !it.catalog.managing))
+    }
     fun filterList(keyword: String = mutableState.value.catalog.keyword, viewed: Int = mutableState.value.catalog.viewed) {
         mutableState.update { it.copy(catalog = it.catalog.copy(keyword = keyword.trim(), viewed = viewed)) }; loadCatalog(reset = true)
     }
     fun removeItem(video: VideoItem) {
         val route = mutableState.value.route
+        if (route.screen == TvScreen.Favorites && !route.editableFolder) return
         action("manage", { when (route.screen) {
             TvScreen.History -> HistoryRepository.deleteHistoryItem("archive_${video.aid.takeIf { it > 0 } ?: video.id}", TokenManager.csrfCache.orEmpty())
             TvScreen.WatchLater -> WatchLaterRepository.remove(video.aid.takeIf { it > 0 } ?: video.id)
@@ -1163,8 +1206,10 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
             focusedIndex = next, resetVersion = catalog.resetVersion + 1), continuing = recent.items(TokenManager.midCache)) }
     }
 
-    /** 稍后再看移入/复制到收藏夹：先选目标收藏夹（与手机端同一仓库与语义）。 */
+    /** Only own folders and Watch Later can be sources for a move. */
     fun requestMoveToFavorite(video: VideoItem, copy: Boolean) {
+        val route = state.value.route
+        if ((route.screen != TvScreen.WatchLater && !route.editableFolder) || state.value.favoriteLoading) return
         val aid = video.aid.takeIf { it > 0 } ?: video.id
         if (aid <= 0) { feedback(str(R.string.tv_feedback_favorite_unsupported)); return }
         if (TokenManager.sessDataCache.isNullOrBlank()) { requestLogin("manage"); return }
@@ -1173,8 +1218,9 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         mutableState.update { it.copy(moveCopy = copy, moveAids = setOf(aid), moveTargets = null, favoriteLoading = true, notice = null) }
         viewModelScope.launch {
             val result = FavoriteRepository.getFavFolders(mid)
-            if (mid != TokenManager.midCache) return@launch
-            result.fold(onSuccess = { folders ->
+            if (mid != TokenManager.midCache || route.key != state.value.route.key || aid !in state.value.moveAids) return@launch
+            result.fold(onSuccess = { all ->
+                val folders = all.filter { it.id > 0 && it.id != route.folderId }
                 if (folders.isEmpty()) {
                     mutableState.update { it.copy(favoriteLoading = false, moveAids = emptySet(), notice = str(R.string.tv_notice_no_favorite_folders)) }
                 } else {
@@ -1193,14 +1239,19 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         val pending = mutableState.value
         val aids = pending.moveAids
         val copy = pending.moveCopy
-        if (aids.isEmpty()) return
+        val route = pending.route
+        val mid = TokenManager.midCache ?: return
+        if (aids.isEmpty() || pending.moveTargets?.none { it.id == mediaId } != false || mediaId == route.folderId) return
+        if (route.screen != TvScreen.WatchLater && !route.editableFolder) return
         dismissMoveTargets()
-        action("manage", { WatchLaterRepository.copyOrMoveToFavorite(mediaId, aids, copy) }) {
-            catalogs.entries.removeAll { it.key.startsWith("WatchLater:") }
+        action("manage", {
+            if (route.editableFolder) FavoriteRepository.copyOrMoveResources(route.folderId, mediaId, mid, aids, copy)
+            else WatchLaterRepository.copyOrMoveToFavorite(mediaId, aids, copy)
+        }) {
             if (copy) {
                 feedback(str(R.string.tv_feedback_copied_to_favorites))
             } else {
-                // 移动语义：源条目不再保留在稍后再看，本地按移除规则收敛并恢复相邻焦点。
+                // Restore focus on the nearest remaining video after a successful move.
                 mutableState.value.catalog.items.firstOrNull { (it.aid.takeIf { a -> a > 0 } ?: it.id) in aids }
                     ?.let { removeFromCatalogAndFocus(it) }
                 feedback(str(R.string.tv_feedback_moved_to_favorites))
@@ -1275,8 +1326,17 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         if (current.route.screen != TvScreen.Search || current.catalog.searchUsers == users) return
         mutableState.update {
             it.copy(catalog = TvCatalogState(searchUsers = users, searchOrder = it.catalog.searchOrder,
-                searchDuration = it.catalog.searchDuration))
+                searchDuration = it.catalog.searchDuration, userOrder = it.catalog.userOrder,
+                userSort = it.catalog.userSort, userType = it.catalog.userType))
         }
+        loadCatalog(reset = true)
+    }
+
+    fun updateUserFilter(order: SearchUpOrder? = null, sort: SearchOrderSort? = null, type: SearchUserType? = null) {
+        val current = state.value.catalog
+        if (state.value.route.screen != TvScreen.Search || !current.searchUsers) return
+        mutableState.update { it.copy(catalog = current.copy(userOrder = order ?: current.userOrder,
+            userSort = sort ?: current.userSort, userType = type ?: current.userType, users = emptyList())) }
         loadCatalog(reset = true)
     }
 
