@@ -56,6 +56,37 @@ class TvMediaTransportTest {
         }
     }
 
+    @Test fun continuousReadAndOpenEndedResumeKeepTheOriginalOffsetAcrossNodes() {
+        val seen = CopyOnWriteArrayList<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val body = ByteArray(12) { it.toByte() }
+        server.createContext("/") { exchange ->
+            val range = exchange.requestHeaders.getFirst("Range")
+            val path = exchange.requestURI.path
+            seen += "$path ${range ?: "full"}"
+            val partial = path == "/backup" && range == "bytes=4-"
+            val offset = if (partial) 4 else 0
+            if (partial) exchange.responseHeaders.add("Content-Range", "bytes 4-11/12")
+            val size = body.size - offset
+            exchange.sendResponseHeaders(if (partial) 206 else 200, size.toLong())
+            exchange.responseBody.use { it.write(body, offset, size) }
+        }
+        server.start()
+        val root = "http://127.0.0.1:${server.address.port}"
+        val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
+            .addInterceptor(TvCdnInterceptor(listOf(listOf("$root/main", "$root/backup")))).build()
+        try {
+            val full = Request.Builder().url("$root/main").build()
+            val resume = full.newBuilder().header("Range", "bytes=4-").build()
+            client.newCall(full).execute().use { assertArrayEquals(body, it.body.bytes()) }
+            client.newCall(resume).execute().use { assertArrayEquals(body.copyOfRange(4, 12), it.body.bytes()) }
+            assertEquals(listOf("/main full", "/main bytes=4-", "/backup bytes=4-"), seen.toList())
+        } finally {
+            client.connectionPool.evictAll()
+            server.stop(0)
+        }
+    }
+
     @Test fun truncatedBodyMovesTheResumedRequestToBackup() {
         val main = "https://one.example/video"
         val backup = "https://two.example/video"
