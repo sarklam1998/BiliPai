@@ -277,17 +277,18 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
                 val context = androidx.compose.ui.platform.LocalContext.current
                 val version = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
                 Text(stringResource(R.string.tv_setting_device), style = MaterialTheme.typography.titleLarge)
-                run {
-                    Text("${android.os.Build.MANUFACTURER}  ${android.os.Build.MODEL}")
-                    Text("Android ${android.os.Build.VERSION.RELEASE}  ·  API ${android.os.Build.VERSION.SDK_INT}")
-                    Text(android.os.Build.SUPPORTED_ABIS.joinToString())
-                }
+                Text("${android.os.Build.MANUFACTURER}  ${android.os.Build.MODEL}")
+                Text("Android ${android.os.Build.VERSION.RELEASE}  ·  API ${android.os.Build.VERSION.SDK_INT}")
+                Text(android.os.Build.SUPPORTED_ABIS.joinToString())
                 Text(stringResource(R.string.tv_setting_version), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.tv_settings_version_format, version))
                 TvSetting(R.string.tv_action_feedback) { feedback = true }
             }
             SettingSection.About -> {
-                Text("BiliPai TV", Modifier.padding(12.dp), style = MaterialTheme.typography.titleLarge)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Image(androidx.compose.ui.res.painterResource(R.drawable.tv_icon), null, Modifier.size(64.dp))
+                    Text("BiliPai TV", Modifier.padding(12.dp), style = MaterialTheme.typography.titleLarge)
+                }
                 TvUpdateSettings()
                 TvSetting(R.string.tv_action_feedback) { feedback = true }
             }

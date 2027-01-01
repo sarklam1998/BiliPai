@@ -39,19 +39,23 @@ manifest = ET.parse(ROOT / 'app-tv/src/main/AndroidManifest.xml').getroot()
 application = manifest.find('application')
 require(application is not None, 'Missing TV application')
 require(application.get(ANDROID + 'allowBackup') == 'false', 'Session backups must remain disabled')
+def require_png(resource, density, dimensions, color_type=2):
+    path = ROOT / 'app-tv/src/main/res' / ('drawable-' + density) / ('tv_' + resource + '.png')
+    data = path.read_bytes()[:26] if path.is_file() else b''
+    require(data.startswith(b'\x89PNG\r\n\x1a\n') and len(data) == 26 and
+            struct.unpack('>II', data[16:24]) == dimensions and data[25] == color_type,
+            f'Expected {dimensions} PNG (colour type {color_type}) at {path}')
+
+
 for resource, dimensions in {'banner': (160, 90), 'icon': (90, 90)}.items():
-    value = application.get(ANDROID + ('roundIcon' if resource == 'icon' else resource))
-    require(value == '@drawable/tv_' + resource, 'Missing TV ' + resource)
     for density, factor in [('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), ('xxxhdpi', 4)]:
-        path = ROOT / 'app-tv/src/main/res' / ('drawable-' + density) / ('tv_' + resource + '.png')
-        expected = tuple(int(n * factor) for n in dimensions)
-        data = path.read_bytes()[:26] if path.is_file() else b''
-        require(data.startswith(b'\x89PNG\r\n\x1a\n') and len(data) == 26 and
-                struct.unpack('>II', data[16:24]) == expected and data[25] == 2,
-                f'Expected RGB {expected} launcher artwork at {path}')
+        require_png(resource, density, tuple(int(n * factor) for n in dimensions))
+require_png('launcher', 'xhdpi', (1024, 1024))
+require_png('round', 'nodpi', (96, 96), color_type=6)
 banner = application.get(ANDROID + 'banner')
-require(application.get(ANDROID + 'icon') == banner, 'TV application icon must provide wide artwork')
-require(application.get(ANDROID + 'logo') == banner, 'TV application logo must use the banner')
+require(banner == '@drawable/tv_banner', 'Missing TV banner')
+require(application.get(ANDROID + 'icon') == '@drawable/tv_launcher', 'Missing opaque launcher icon')
+require(application.get(ANDROID + 'roundIcon') == '@drawable/tv_round', 'Missing round launcher icon')
 categories = {'android.intent.category.LEANBACK_LAUNCHER', 'android.intent.category.LAUNCHER'}
 launchers = []
 for activity in application.findall('activity') + application.findall('activity-alias'):
@@ -62,14 +66,14 @@ for activity in application.findall('activity') + application.findall('activity-
         require(len(matched) == 1, 'TV launcher categories need separate intent filters')
         require(any(a.get(ANDROID + 'name') == 'android.intent.action.MAIN' for a in intent.findall('action')),
                 'Missing MAIN action on TV launcher')
-        require(intent.get(ANDROID + 'icon') == banner, 'Launcher match must resolve to the TV banner')
+        require(intent.get(ANDROID + 'icon') is None, 'Launcher filters must inherit the TV application icon')
         launchers.extend((category, activity) for category in matched)
 require(len(launchers) == 2 and {c for c, _ in launchers} == categories and launchers[0][1] is launchers[1][1],
         'TV needs one activity handling both ordinary and Leanback launch')
 if launchers:
     activity = launchers[0][1]
-    for resource in ('banner', 'icon', 'logo'):
-        require(activity.get(ANDROID + resource) == banner, 'TV activity must use the banner as its ' + resource)
+    require(activity.get(ANDROID + 'banner') == banner, 'TV launcher must declare its banner')
+    require(activity.get(ANDROID + 'icon') is None, 'Activity must inherit the TV application icon')
     require(activity.get(ANDROID + 'screenOrientation') == 'landscape', 'TV must start in landscape')
 features = {feature.get(ANDROID + 'name'): feature.get(ANDROID + 'required', 'true') for feature in manifest.findall('uses-feature')}
 for feature in ('android.hardware.touchscreen', 'android.hardware.camera', 'android.software.leanback'):
