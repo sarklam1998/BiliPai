@@ -14,8 +14,8 @@ android {
         applicationId = "com.android.bilipai.tv"
         minSdk = 24
         targetSdk = 37
-        versionCode = 9
-        versionName = "0.2.0-beta.7"
+        versionCode = 10
+        versionName = "0.2.0-beta.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     splits {
