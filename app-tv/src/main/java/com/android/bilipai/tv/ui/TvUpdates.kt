@@ -128,7 +128,7 @@ internal fun TvUpdateHost(screen: TvScreen, model: TvUpdateViewModel = viewModel
         val interactive = LocalTvInteractive.current
         LaunchedEffect(interactive) { if (interactive) focus.requestFocus() }
         Column(Modifier.widthIn(max = 540.dp).fillMaxWidth().heightIn(max = 440.dp)
-            .tvGlass(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated, sampleBackdrop = false)
+            .tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated)
             .verticalScroll(rememberScrollState()).padding(TvUiTokens.pagePadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.tv_update_new_version, release.version), style = MaterialTheme.typography.titleLarge)

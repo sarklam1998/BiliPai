@@ -89,8 +89,8 @@ internal fun TvLoginContent(state: TvUiState, requester: FocusRequester, onRefre
                 TvAppButton(onSignOut, Modifier.focusRequester(requester)) { Text(stringResource(R.string.tv_action_sign_out)) }
             } else {
                 val qr: @Composable () -> Unit = {
-                    // 二维码外层玻璃卡：白底二维码保持可扫，边缘与圆角由面板提供。
-                    Box(Modifier.tvGlass(TvUiTokens.shape(ContainerLevel.Card), sampleBackdrop = false).padding(16.dp)) {
+                    // 二维码外层卡片：白底二维码保持可扫，边缘与圆角由面板提供。
+                    Box(Modifier.tvPanel(TvUiTokens.shape(ContainerLevel.Card)).padding(16.dp)) {
                         Box(Modifier.size(250.dp).background(Color.White, TvUiTokens.shape(ContainerLevel.MediaCover))) {
                             state.qr.bitmap?.let { Image(it.asImageBitmap(), stringResource(R.string.tv_qr_content_desc), Modifier.fillMaxSize().padding(8.dp)) }
                         }
@@ -98,7 +98,7 @@ internal fun TvLoginContent(state: TvUiState, requester: FocusRequester, onRefre
                 }
                 val instructions: @Composable () -> Unit = {
                     Column(
-                        Modifier.tvGlass(TvUiTokens.shape(ContainerLevel.Card), sampleBackdrop = false).padding(TvUiTokens.pagePadding),
+                        Modifier.tvPanel(TvUiTokens.shape(ContainerLevel.Card)).padding(TvUiTokens.pagePadding),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         Text(stringResource(R.string.tv_qr_scan_instruction), style = MaterialTheme.typography.bodyLarge)
@@ -299,7 +299,7 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
     }
     if (feedback) TvDialogFrame({ feedback = false }) { dismiss ->
         val focus = remember { FocusRequester() }
-        Column(Modifier.tvGlass(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated, sampleBackdrop = false).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             TvLinkQr(com.android.bilipai.tv.TvUpdateRepository.feedbackUrl, stringResource(R.string.tv_qr_feedback_hint))
             FocusButton(stringResource(R.string.tv_action_close), dismiss, focus)
         }
@@ -336,7 +336,7 @@ internal fun <T> TvChoiceDialog(
     val selectedIndex = options.indexOfFirst { it.first == selectedValue }.coerceAtLeast(0)
     TvDialogFrame(onDismiss) { dismiss ->
         Column(modifier.widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 440.dp)
-            .tvGlass(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated, sampleBackdrop = false)
+            .tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated)
             .verticalScroll(rememberScrollState()).padding(TvUiTokens.pagePadding),
             verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Large)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
@@ -398,7 +398,7 @@ private fun TvFilterEditor(title: String, initial: String, save: (String) -> Uni
     TvDialogFrame(close) { dismiss ->
         val interactive = LocalTvInteractive.current
         Column(Modifier.widthIn(max = 580.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-            .tvGlass(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated, sampleBackdrop = false)
+            .tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated)
             .padding(TvUiTokens.pagePadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.tv_filter_hint))
@@ -424,7 +424,7 @@ private fun TvFilterEditor(title: String, initial: String, save: (String) -> Uni
                             else -> false
                         }
                     }
-                    .tvGlass(TvUiTokens.shape(ContainerLevel.Card), sampleBackdrop = false).padding(18.dp))
+                    .tvPanel(TvUiTokens.shape(ContainerLevel.Card)).padding(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 TvAppButton({ save(draft.trim()); dismiss() }, Modifier.focusRequester(saveFocus)) {
                     Text(stringResource(R.string.tv_action_save))

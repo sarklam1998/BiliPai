@@ -111,7 +111,7 @@ internal fun TvLanSettings(filters: TvContentFilters, save: (TvContentFilters) -
             }
         }
         Column(Modifier.widthIn(max = 530.dp).heightIn(max = 450.dp)
-            .tvGlass(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated, sampleBackdrop = false)
+            .tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated)
             .verticalScroll(rememberScrollState()).padding(TvUiTokens.pagePadding),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val address = url

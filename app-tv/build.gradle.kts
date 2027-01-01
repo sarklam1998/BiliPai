@@ -68,15 +68,13 @@ dependencies {
     implementation(project(":core-player"))
     implementation(project(":danmaku-engine"))
     implementation(platform(libs.androidx.compose.bom))
+    // FileProvider, PackageInfoCompat and window insets are used directly by the TV app.
+    implementation("androidx.core:core:1.19.1")
     implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
     // 与移动端同一图标源（卡片统计行 PlayCircleOutline/Subtitles 等），保证两端外观一致。
     implementation(project(":material-icons"))
-    // 与移动端同一版本的 Haze：毛玻璃面板（背模糊），RenderEffect 真实高斯模糊，低版本回退半透明。
-    // TV 不引入 haze-blur-materials：其 HazeMaterials 依赖 material3 的 MaterialTheme。
-    implementation("dev.chrisbanes.haze:haze:2.3.0")
-    implementation("dev.chrisbanes.haze:haze-blur:2.3.0")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.tv:tv-material:1.0.0")
     // 动态取色：与移动端同一 Palette 库，从壁纸/封面提取强调色。

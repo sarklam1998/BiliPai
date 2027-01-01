@@ -420,7 +420,7 @@ private fun TvSubRepliesDialog(
     val rootPictures = sub.root.content.pictures.orEmpty()
     TvDialogFrame(onDismiss) { dismiss ->
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().heightIn(max = 560.dp)
-            .tvGlass(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated, sampleBackdrop = false)
+            .tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated)
             .padding(TvUiTokens.pagePadding),
             verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Medium)) {
             Text(stringResource(R.string.tv_sub_replies_title_format, tvFormatStat(androidx.compose.ui.platform.LocalContext.current, sub.totalCount.toLong())), style = MaterialTheme.typography.titleLarge)
@@ -487,7 +487,7 @@ private fun TvCommentPictureViewer(pictures: List<ReplyPicture>, onDismiss: () -
     }
     TvDialogFrame(onDismiss) { dismiss ->
         Box(Modifier.widthIn(max = 880.dp).fillMaxWidth().height(500.dp)
-            .tvGlass(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated, sampleBackdrop = false)
+            .tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated)
             .focusRequester(requester).focusable()
             .onPreviewKeyEvent { event ->
                 when (event.nativeKeyEvent.keyCode) {

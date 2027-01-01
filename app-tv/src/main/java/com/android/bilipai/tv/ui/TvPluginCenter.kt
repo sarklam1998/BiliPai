@@ -61,7 +61,7 @@ internal fun TvPluginCenter(state: TvPluginState, toggle: (String) -> Unit, edit
         val interactive = LocalTvInteractive.current
         LaunchedEffect(interactive) { if (interactive) focus.requestFocus() }
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 460.dp)
-            .tvGlass(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated, sampleBackdrop = false)
+            .tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated)
             .verticalScroll(rememberScrollState()).padding(TvUiTokens.pagePadding),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.tv_sponsor_hint), style = MaterialTheme.typography.bodyMedium)

@@ -46,7 +46,7 @@ internal fun TvListToolbar(catalog: TvCatalogState, onFilter: (String, Int) -> U
     var query by remember(catalog.keyword) { mutableStateOf(catalog.keyword) }
     var orderDialog by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().tvGlass(TvUiTokens.shape(ContainerLevel.Card), sampleBackdrop = false)
+        Modifier.fillMaxWidth().tvPanel(TvUiTokens.shape(ContainerLevel.Card))
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -121,7 +121,7 @@ internal fun TvFavoriteDialog(folders: List<FavFolder>, busy: Boolean, saved: Bo
         val interactive = LocalTvInteractive.current
         LaunchedEffect(saved) { if (saved) dismiss() }
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 440.dp)
-            .tvGlass(TvUiTokens.shape(com.android.purebilibili.core.ui.ContainerLevel.Dialog), DarkSurfaceElevated, sampleBackdrop = false)
+            .tvPanel(TvUiTokens.shape(com.android.purebilibili.core.ui.ContainerLevel.Dialog), DarkSurfaceElevated)
             .verticalScroll(rememberScrollState()).padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.tv_choose_folders_title), style = MaterialTheme.typography.titleLarge)
             if (folders.isEmpty()) Text(stringResource(R.string.tv_choose_folders_empty))

@@ -180,7 +180,8 @@
     <string name="tv_settings_dynamic_color_format">Dynamic color: %1$s (uses brand pink when off)</string>
     <string name="tv_settings_grid_density_label">Grid Density</string>
     <string name="tv_settings_grid_density_format">Grid Density: %1$s</string>
-    <string name="tv_settings_visual_hint">When off, ambient backgrounds and frosted panels switch to solid surfaces. You can also long-press OK on any video grid to adjust columns.</string>
+    <string name="tv_library">History, favorites and watch later</string>
+    <string name="tv_settings_visual_hint">Turn off for a solid background. Long-press OK on a video grid to adjust columns.</string>
     <string name="tv_settings_language_label">Language</string>
     <string name="tv_settings_language_format">Language: %1$s</string>
     <string name="tv_settings_language_system">Follow System</string>

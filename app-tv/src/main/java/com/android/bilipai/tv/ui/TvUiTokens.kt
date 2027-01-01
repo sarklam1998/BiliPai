@@ -20,8 +20,6 @@ internal val LocalTvReturnTarget = staticCompositionLocalOf<TvFocusReturnTarget?
 
 internal val LocalTvReduceMotion = staticCompositionLocalOf { false }
 
-internal val LocalTvBackdropUrl = staticCompositionLocalOf<String?> { null }
-
 internal val LocalTvSimpleEffects = staticCompositionLocalOf { false }
 internal val LocalTvInteractive = staticCompositionLocalOf { true }
 

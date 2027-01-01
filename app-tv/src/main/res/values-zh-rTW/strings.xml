@@ -180,7 +180,8 @@
     <string name="tv_settings_dynamic_color_format">動態取色：%1$s（關閉時使用品牌粉）</string>
     <string name="tv_settings_grid_density_label">網格密度</string>
     <string name="tv_settings_grid_density_format">網格密度：%1$s</string>
-    <string name="tv_settings_visual_hint">關閉後氛圍背景與毛玻璃面板改為純色表面；網格清單頁長按 OK 鍵也可隨時調整欄數。</string>
+    <string name="tv_library">歷史、收藏和稍後再看</string>
+    <string name="tv_settings_visual_hint">關閉後使用純色背景。網格清單頁長按確認鍵可調整欄數。</string>
     <string name="tv_settings_language_label">介面語言</string>
     <string name="tv_settings_language_format">介面語言：%1$s</string>
     <string name="tv_settings_language_system">跟隨系統</string>

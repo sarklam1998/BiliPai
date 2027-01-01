@@ -9,7 +9,14 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
 import com.android.bilipai.tv.TV_RECOMMENDED
 import com.android.bilipai.tv.TV_POPULAR
-import com.android.bilipai.tv.ui.components.TvFilterChip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,7 +52,7 @@ internal fun TvRegionManager(ids: List<Int>, update: (List<Int>) -> Unit, onDism
     val first = remember { FocusRequester() }
     TvDialogFrame(onDismiss) { dismiss ->
         Column(Modifier.width(500.dp).heightIn(max = 480.dp)
-            .tvGlass(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated, sampleBackdrop = false)
+            .tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated)
             .verticalScroll(rememberScrollState()).padding(28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.tv_region_manage), style = MaterialTheme.typography.titleLarge)
@@ -76,6 +83,29 @@ internal fun TvRegionManager(ids: List<Int>, update: (List<Int>) -> Unit, onDism
 }
 
 @Composable
+internal fun TvTextTab(
+    label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val color = when {
+        focused -> colors.primary
+        selected -> colors.primary.copy(alpha = .9f)
+        else -> colors.onSurface.copy(alpha = .76f)
+    }
+    Column(modifier.tvReturnFocus().onFocusChanged { focused = it.isFocused }
+        .selectable(selected = selected, enabled = LocalTvInteractive.current, role = Role.Tab,
+            interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+        .padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label, color = color, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+            fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Normal)
+        Box(Modifier.width(if (focused) 34.dp else 18.dp).height(3.dp)
+            .background(if (focused || selected) color else Color.Transparent, CircleShape))
+    }
+}
+
+@Composable
 internal fun TvHomeTabs(regions: List<Int>, selected: Int, navigation: FocusRequester,
     entry: FocusRequester, select: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
@@ -86,11 +116,9 @@ internal fun TvHomeTabs(regions: List<Int>, selected: Int, navigation: FocusRequ
                 regions.map { it to regionLabels.getValue(it) }
             tabs.forEach { (id, label) ->
                 key(id) {
-                    TvFilterChip(id == selected, { select(id) }, Modifier.testTag("tv-home-tab:$id")
+                    TvTextTab(stringResource(label), id == selected, Modifier.testTag("tv-home-tab:$id")
                         .then(if (id == selected) Modifier.focusRequester(entry) else Modifier)
-                        .focusProperties { if (id == TV_RECOMMENDED) left = navigation }) {
-                        Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
-                    }
+                        .focusProperties { if (id == TV_RECOMMENDED) left = navigation }) { select(id) }
                 }
             }
         }

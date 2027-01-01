@@ -3,18 +3,13 @@
 package com.android.bilipai.tv.ui
 
 import androidx.compose.ui.res.stringResource
-import androidx.tv.material3.Tab
 import com.android.bilipai.tv.R
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.widthIn
 import com.android.purebilibili.core.ui.motion.AppMotionEasing
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import com.android.bilipai.tv.ui.components.TvStateFeedback
-import com.android.bilipai.tv.ui.components.TvFilterChip
-import com.android.bilipai.tv.ui.components.TvNavigationItem
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,7 +122,6 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
     }
     BackHandler(enabled = railHasFocus) { returnToContent() }
 
-    val hazeState = remember { HazeState() }
     Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }
         .onPreviewKeyEvent { event ->
             val key = event.nativeKeyEvent
@@ -145,33 +139,21 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                 else -> false
             }
         }) {
-        CompositionLocalProvider(LocalTvHazeState provides hazeState) {
-            // 氛围背景按屏幕取源：首页跟随焦点，详情页用当前视频封面（BV 式），其余页面无背景。
-            val backdropUrl = when (state.route.screen) {
-                TvScreen.Home -> ambientUrl ?: state.catalog.items.firstOrNull()?.pic
-                TvScreen.Detail -> state.detail?.pic
-                else -> null
-            }
-            // 毛玻璃采样层：氛围背景与页面内容都参与背面模糊。
-            Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
-                TvAmbientBackdrop(backdropUrl)
-            }
-            Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
-            Crossfade(targetState = state.route.key,
-                animationSpec = tween(if (LocalTvReduceMotion.current) 0 else TvMotion.pageMs, easing = AppMotionEasing.Continuity),
-                label = "tv-page") { routeKey ->
-                // Crossfade retains the outgoing composition only for the duration of its exit.
-                val snapshot = remember(routeKey) { arrayOfNulls<TvUiState>(1) }
-                val pageState = if (routeKey == state.route.key) {
-                    androidx.compose.runtime.SideEffect { snapshot[0] = state }
-                    state
-                } else snapshot[0] ?: return@Crossfade
-                val pageBackdropUrl = when (pageState.route.screen) {
-                    TvScreen.Home -> ambientUrl ?: pageState.catalog.items.firstOrNull()?.pic
-                    TvScreen.Detail -> pageState.detail?.pic
-                    else -> null
-                }
-                CompositionLocalProvider(LocalTvInteractive provides (routeKey == state.route.key), LocalTvReturnTarget provides focusReturn, LocalTvBackdropUrl provides pageBackdropUrl) {
+        TvAmbientBackdrop(when (state.route.screen) {
+            TvScreen.Home -> ambientUrl
+            TvScreen.Detail -> state.detail?.pic
+            else -> null
+        })
+        Crossfade(targetState = state.route.key,
+            animationSpec = tween(if (LocalTvReduceMotion.current) 0 else TvMotion.pageMs, easing = AppMotionEasing.Continuity),
+            label = "tv-page") { routeKey ->
+            // Crossfade retains the outgoing composition only for the duration of its exit.
+            val snapshot = remember(routeKey) { arrayOfNulls<TvUiState>(1) }
+            val pageState = if (routeKey == state.route.key) {
+                androidx.compose.runtime.SideEffect { snapshot[0] = state }
+                state
+            } else snapshot[0] ?: return@Crossfade
+            CompositionLocalProvider(LocalTvInteractive provides (routeKey == state.route.key), LocalTvReturnTarget provides focusReturn) {
                 when (pageState.route.screen) {
                     TvScreen.Detail -> routeStateHolder.SaveableStateProvider(routeKey) {
                         TvDetailContent(pageState, contentFocus, { viewModel.play(it) }, viewModel::addWatchLater, viewModel::refresh,
@@ -204,32 +186,29 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                     TvScreen.Home -> TvHomeContent(pageState, navigationFocus, contentFocus, viewModel)
                     else -> TvCatalogContent(pageState, contentFocus, navigationFocus, viewModel)
                 }
-                }
             }
-            }
-            val notice = state.notice
-            TvVisibility(notice != null, Modifier.align(Alignment.TopEnd).padding(32.dp).widthIn(max = 360.dp)) {
-                Text(notice ?: "", style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.tvGlass(TvUiTokens.shape(ContainerLevel.Card)).padding(16.dp))
-            }
-            state.favoriteFolders?.let { TvFavoriteDialog(it, state.actionBusy, state.favoriteSaved, viewModel::saveFavorites,
-                onDismiss = viewModel::dismissFavorites) }
-            TvSideRail(
-                visible = railHasFocus,
-                pinned = state.route.screen == TvScreen.Home,
-                account = state.account?.uname,
-                selectedScreen = state.rootScreen,
-                contentFocus = focusReturn.requester ?: contentFocus,
-                navigationFocus = navigationFocus,
-                onRailFocusChanged = { railHasFocus = it },
-                onNavigate = { screen ->
-                    if (state.route.screen == TvScreen.Detail) routeStateHolder.removeState(state.route.key)
-                    if (screen == state.route.screen) returnToContent()
-                    else viewModel.navigate(TvRoute(screen), root = true)
-                },
-                modifier = Modifier.align(Alignment.CenterStart),
-            )
         }
+        val notice = state.notice
+        TvVisibility(notice != null, Modifier.align(Alignment.TopEnd).padding(32.dp).widthIn(max = 360.dp)) {
+            Text(notice ?: "", style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.tvPanel(TvUiTokens.shape(ContainerLevel.Card)).padding(16.dp))
+        }
+        state.favoriteFolders?.let { TvFavoriteDialog(it, state.actionBusy, state.favoriteSaved, viewModel::saveFavorites,
+            onDismiss = viewModel::dismissFavorites) }
+        TvSideRail(
+            visible = railHasFocus,
+            pinned = state.route.screen == TvScreen.Home,
+            selectedScreen = state.rootScreen,
+            contentFocus = focusReturn.requester ?: contentFocus,
+            navigationFocus = navigationFocus,
+            onRailFocusChanged = { railHasFocus = it },
+            onNavigate = { screen ->
+                if (state.route.screen == TvScreen.Detail) routeStateHolder.removeState(state.route.key)
+                if (screen == state.route.screen) returnToContent()
+                else viewModel.navigate(TvRoute(screen), root = true)
+            },
+            modifier = Modifier.align(Alignment.CenterStart),
+        )
     }
 }
 
@@ -288,8 +267,8 @@ private fun TvPopularFilters(state: TvUiState, model: TvAppViewModel) {
         listOf("popular" to R.string.tv_popular_comprehensive, "ranking" to R.string.tv_popular_ranking,
             "weekly" to R.string.tv_popular_weekly, "precious" to R.string.tv_popular_precious)
             .forEach { (value, label) ->
-                TvFilterChip(state.catalog.popularFilter == value, { model.updatePopularFilter(value) }) {
-                    Text(stringResource(label))
+                TvTextTab(stringResource(label), state.catalog.popularFilter == value) {
+                    model.updatePopularFilter(value)
                 }
             }
     }
@@ -386,7 +365,16 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                 Text(stringResource(R.string.tv_loaded_count_format, state.catalog.items.size + state.catalog.users.size), Modifier.padding(bottom = 12.dp))
             }
         } else Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(when (state.route.screen) {
+            if (libraryTabs.any { it.first == state.route.screen }) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                    libraryTabs.forEach { (screen, label) ->
+                        TvTextTab(stringResource(label), state.route.screen == screen,
+                            Modifier.focusProperties { if (screen == TvScreen.History) left = navigationFocus }) {
+                            if (state.route.screen != screen) model.navigate(TvRoute(screen), root = true)
+                        }
+                    }
+                }
+            } else Text(when (state.route.screen) {
                 TvScreen.Home -> stringResource(R.string.tv_recommended_for_you)
                 TvScreen.Popular -> stringResource(R.string.tv_screen_popular)
                 TvScreen.Region -> stringResource(
@@ -432,15 +420,11 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val users = state.catalog.searchUsers
-                androidx.tv.material3.TabRow(selectedTabIndex = if (users) 1 else 0) {
-                    listOf(R.string.tv_filter_video, R.string.tv_search_user).forEachIndexed { index, label ->
-                        val selected = users == (index == 1)
-                        Tab(selected = selected,
-                            modifier = (if (selected) Modifier.focusRequester(contentFocus) else Modifier).tvReturnFocus(),
-                            onFocus = {}, onClick = { model.switchSearchType(index == 1) }) {
-                            Text(stringResource(label), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                                style = MaterialTheme.typography.titleMedium)
-                        }
+                listOf(R.string.tv_filter_video, R.string.tv_search_user).forEachIndexed { index, label ->
+                    val selected = users == (index == 1)
+                    TvTextTab(stringResource(label), selected,
+                        if (selected) Modifier.focusRequester(contentFocus) else Modifier) {
+                        model.switchSearchType(index == 1)
                     }
                 }
                 if (!users) {
