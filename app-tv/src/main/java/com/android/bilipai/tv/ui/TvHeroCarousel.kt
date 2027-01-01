@@ -5,7 +5,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.tv.material3.Icon
 import com.android.bilipai.tv.R
 import androidx.compose.animation.Crossfade
@@ -172,11 +174,11 @@ internal fun TvHeroCarousel(
                     TvAppButton(
                         onClick = { index = (index + heroItems.size - 1) % heroItems.size },
                         modifier = Modifier.testTag("tv-hero-previous"),
-                    ) { Icon(Icons.Filled.KeyboardArrowLeft, stringResource(R.string.tv_action_previous_item)) }
+                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.tv_action_previous_item)) }
                     TvAppButton(
                         onClick = { index = (index + 1) % heroItems.size },
                         modifier = Modifier.testTag("tv-hero-next"),
-                    ) { Icon(Icons.Filled.KeyboardArrowRight, stringResource(R.string.tv_action_next_item)) }
+                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.tv_action_next_item)) }
                 }
                 if (onRefresh != null) TvAppButton(onClick = onRefresh) { Text(stringResource(R.string.tv_action_refresh)) }
             }

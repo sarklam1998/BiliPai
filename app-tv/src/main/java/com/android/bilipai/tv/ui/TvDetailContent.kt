@@ -166,7 +166,7 @@ internal fun TvDetailContent(
             val coverWidth = if (wide) (maxWidth * .44f).coerceAtMost(560.dp) else maxWidth
             val summary: @Composable () -> Unit = {
                 Text(info.title, style = typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 val creator = state.creator
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(info.owner.name.ifBlank { stringResource(R.string.tv_unknown_creator) },

@@ -8,7 +8,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -77,7 +77,7 @@ internal fun <T> TvPlayerPanel(
                     }
                 }
                 TvAppButton(onDismiss, Modifier.then(if (entry == null) Modifier.focusRequester(requester) else Modifier)) {
-                    Icon(Icons.Filled.KeyboardArrowLeft, null)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null)
                     Text(stringResource(R.string.tv_action_close))
                 }
             }

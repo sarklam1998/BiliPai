@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -67,6 +68,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.android.purebilibili.core.ui.ContainerLevel
 import com.android.purebilibili.data.model.response.VideoItem
+import com.android.purebilibili.data.model.response.Page
 import com.android.bilipai.tv.TvRoute
 import com.android.purebilibili.core.player.PlaybackFailureReason
 import com.android.purebilibili.core.player.PlaybackStatus
@@ -158,7 +160,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     var countdown by remember { mutableIntStateOf(8) }
     var cancelled by remember(cid, state.status) { mutableStateOf(false) }
     LaunchedEffect(state.status, autoContinue, cancelled) {
-        if (state.status != PlaybackStatus.Ended || cancelled) return@LaunchedEffect
+        if (state.status != PlaybackStatus.Ended || cancelled || dialog != null) return@LaunchedEffect
         val pages = state.info?.pages.orEmpty()
         val currentIndex = pages.indexOfFirst { it.cid == state.info?.cid }
         val next = if (currentIndex >= 0) pages.getOrNull(currentIndex + 1) else null
@@ -167,10 +169,10 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
             startPosition = 0; cid = next.cid; playOnLoad = true
         } else {
             controls = true
-            if (next != null || !playback.autoRelated || cancelled || dialog != null) return@LaunchedEffect
+            if (next != null || !playback.autoRelated || cancelled) return@LaunchedEffect
             val bvid = state.info?.bvid?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
             val candidate = nextRelated(bvid) ?: return@LaunchedEffect
-            if (cancelled) return@LaunchedEffect
+            if (cancelled || dialog != null) return@LaunchedEffect
             upcoming = candidate
             for (seconds in 8 downTo 1) {
                 countdown = seconds
@@ -184,6 +186,13 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
             onPlayRelated(session.state.value, candidate)
         }
     }
+    val activeCid = state.info?.cid ?: cid
+    // SharedPlaybackSession temporarily clears info when switching parts. Keep the
+    // episode button mounted while the new part loads so it can retain D-pad focus.
+    var lastPages by remember(route.bvid, route.aid) { mutableStateOf(emptyList<Page>()) }
+    val currentPages = state.info?.pages
+    if (currentPages != null) SideEffect { lastPages = currentPages }
+    val pages = currentPages ?: lastPages
     val seekEnabled = state.canSeek && state.durationMs > 0
     LaunchedEffect(cid, seekEnabled) {
         if (!seekEnabled && pendingSeek != null) {
@@ -197,8 +206,13 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     LaunchedEffect(controls, pendingSeek != null, dialog, state.status == PlaybackStatus.Failed) {
         if (dialog != null || state.status == PlaybackStatus.Failed) return@LaunchedEffect
         if (controls) {
-            if (pendingSeek != null && seekEnabled) seekFocus.requestFocus()
-            else if (restoreFocus?.requestFocus() != true) playFocus.requestFocus()
+            val target = restoreFocus
+            when {
+                pendingSeek != null && seekEnabled -> seekFocus.requestFocus()
+                target === languageFocus && state.audioLanguages.isEmpty() -> playFocus.requestFocus()
+                target === episodesFocus && pages.size <= 1 -> playFocus.requestFocus()
+                else -> if (target?.requestFocus() != true) playFocus.requestFocus()
+            }
             restoreFocus = null
         } else rootFocus.requestFocus()
     }
@@ -214,6 +228,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     fun interact() { lastInteraction = android.os.SystemClock.elapsedRealtime() }
     fun closePanel() { interact(); dialog = null }
     fun openPanel(panel: PlayerDialog, focus: FocusRequester) {
+        if (state.status == PlaybackStatus.Ended) { cancelled = true; upcoming = null }
         interact()
         controls = true
         restoreFocus = focus
@@ -232,8 +247,6 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     }
     BackHandler(onBack = { back() })
 
-    val activeCid = state.info?.cid ?: cid
-    val pages = state.info?.pages.orEmpty()
     Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(rootFocus)
         .onPreviewKeyEvent { event ->
             val key = event.nativeKeyEvent
