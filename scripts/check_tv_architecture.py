@@ -39,8 +39,8 @@ manifest = ET.parse(ROOT / 'app-tv/src/main/AndroidManifest.xml').getroot()
 application = manifest.find('application')
 require(application is not None, 'Missing TV application')
 require(application.get(ANDROID + 'allowBackup') == 'false', 'Session backups must remain disabled')
-for resource, dimensions in {'banner': (160, 90), 'icon': (48, 48)}.items():
-    value = application.get(ANDROID + resource)
+for resource, dimensions in {'banner': (160, 90), 'icon': (90, 90)}.items():
+    value = application.get(ANDROID + ('roundIcon' if resource == 'icon' else resource))
     require(value == '@drawable/tv_' + resource, 'Missing TV ' + resource)
     for density, factor in [('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), ('xxxhdpi', 4)]:
         path = ROOT / 'app-tv/src/main/res' / ('drawable-' + density) / ('tv_' + resource + '.png')
@@ -50,6 +50,7 @@ for resource, dimensions in {'banner': (160, 90), 'icon': (48, 48)}.items():
                 struct.unpack('>II', data[16:24]) == expected and data[25] == 2,
                 f'Expected RGB {expected} launcher artwork at {path}')
 banner = application.get(ANDROID + 'banner')
+require(application.get(ANDROID + 'icon') == banner, 'TV application icon must provide wide artwork')
 require(application.get(ANDROID + 'logo') == banner, 'TV application logo must use the banner')
 categories = {'android.intent.category.LEANBACK_LAUNCHER', 'android.intent.category.LAUNCHER'}
 launchers = []
