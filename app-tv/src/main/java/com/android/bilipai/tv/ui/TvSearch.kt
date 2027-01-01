@@ -60,14 +60,17 @@ internal fun TvSearchInput(
         }
     }
     LaunchedEffect(interactive, requester) { if (interactive) requester.requestFocus() }
-    LaunchedEffect(draft.text, interactive) { if (interactive) onSuggest(draft.text) }
+    val prefs = state.searchOptions
+    LaunchedEffect(draft.text, interactive, prefs.suggestions) {
+        if (interactive && prefs.suggestions) onSuggest(draft.text)
+    }
     Column(Modifier.fillMaxSize()) {
         TvPageTitle(stringResource(R.string.tv_screen_search))
         Row(Modifier.padding(vertical = 8.dp).padding(start = 24.dp).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             SearchKeyboard(draft, { draft = it }, requester, navigationFocus) { search(draft.text) }
             val hot = draft.text.isBlank()
-            Column(Modifier.width(250.dp).focusGroup()) {
+            if (if (hot) prefs.hot else prefs.suggestions) Column(Modifier.width(250.dp).focusGroup()) {
                 Text(stringResource(if (hot) R.string.tv_search_hot else R.string.tv_search_suggest),
                     Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
@@ -76,7 +79,7 @@ internal fun TvSearchInput(
                     }
                 }
             }
-            SearchHistory(state.searchHistory, ::search, onDelete, onClear)
+            if (prefs.history) SearchHistory(state.searchHistory, ::search, onDelete, onClear)
         }
     }
 }

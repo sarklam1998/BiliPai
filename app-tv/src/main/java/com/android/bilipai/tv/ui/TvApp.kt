@@ -171,11 +171,11 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                             onComments = viewModel::openComments,
                             onOpenVideo = viewModel::openVideo,
                             onPlayEpisode = { bvid, aid, cid, label -> viewModel.playEpisode(bvid, aid, cid, label) },
-                            modifier = Modifier.fillMaxSize().padding(TvUiTokens.pagePadding))
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 16.dp))
                     }
                     TvScreen.Login -> TvLoginContent(pageState, contentFocus, viewModel::refreshQr, viewModel::signOut)
                     TvScreen.Comments -> TvCommentsContent(pageState, contentFocus, viewModel,
-                        modifier = Modifier.fillMaxSize().padding(TvUiTokens.pagePadding))
+                        modifier = Modifier.fillMaxSize().padding(20.dp))
                     TvScreen.Settings -> {
                         val activityContext = androidx.compose.ui.platform.LocalContext.current
                         TvSettingsContent(pageState, contentFocus, viewModel::updateQuality,
@@ -183,6 +183,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                             viewModel::toggleReduceMotion, viewModel::toggleSimpleEffects,
                             onFilters = viewModel::updateFilters, onPlugin = viewModel::togglePlugin, onSponsor = viewModel::editSponsor,
                             onClearImages = viewModel::clearImages, onClearLocal = viewModel::clearLocalProgress,
+                            onSearchOptions = viewModel::updateSearchOptions,
                             onPlayback = viewModel::updatePlayback, onRegions = viewModel::updateRegions,
                             onDensity = viewModel::updateGridDensity, onDynamicColor = viewModel::toggleDynamicColor,
                             onLanguage = { tag ->
@@ -377,7 +378,7 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         else -> null
     }
     val homeSection = homeSections.any { it.first == state.route.screen }
-    val topEntry = remember { FocusRequester() }
+    val topEntry = contentFocus
     val screen = state.route.screen
     Column(Modifier.fillMaxSize().padding(start = if (search || homeSection) compactRailWidth else 0.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -409,8 +410,7 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         state.catalog.space?.let { profile ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                AsyncImage(FormatUtils.fixImageUrl(profile.face), null, Modifier.size(44.dp).clip(CircleShape),
-                    contentScale = ContentScale.Crop)
+                TvAvatar(profile.face, Modifier.size(44.dp))
                 Column(Modifier.weight(1f)) {
                     Text(profile.name.ifBlank { state.route.label }, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                     Text(profile.sign.ifBlank { stringResource(R.string.tv_space_bio_empty) }, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
@@ -485,7 +485,7 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                                     if (folder == null) Box(Modifier.weight(1f))
                                     else com.android.bilipai.tv.ui.components.TvAppCard({ model.navigate(TvRoute(TvScreen.Favorites, folderId = folder.id, label = folder.title)) },
                                         Modifier.weight(1f)
-                                            .then(if (index == restoreIndex) Modifier.focusRequester(first).focusRequester(contentFocus) else Modifier)
+                                            .then(if (index == restoreIndex) Modifier.focusRequester(first) else Modifier)
                                             .focusProperties { if (col == 0) left = navigationFocus }
                                             .onFocusChanged { if (it.isFocused) model.focusItem("folder:${folder.id}", state.route.key) }) {
                                         AsyncImage(FormatUtils.fixImageUrl(folder.cover), null, Modifier.fillMaxWidth().aspectRatio(1.6f),
@@ -503,7 +503,7 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                 TvFollowingList(state.catalog, if (search) remember { FocusRequester() } else contentFocus, navigationFocus,
                     { user -> model.openSpace(user.mid, user.uname) }, { model.focusItem(it, state.route.key) }, model::loadMore, Modifier.weight(1f))
             }
-            state.catalog.items.isNotEmpty() -> key(state.catalog.resetVersion) { TvVideoGrid(state.catalog, if (state.route.screen == TvScreen.Search) remember { FocusRequester() } else contentFocus, navigationFocus,
+            state.catalog.items.isNotEmpty() -> key(state.catalog.resetVersion) { TvVideoGrid(state.catalog, if (search || homeSection) remember { FocusRequester() } else contentFocus, navigationFocus,
                 { if (state.catalog.managing) managedItem = it else model.openVideo(it) }, { id -> model.focusItem(id, state.route.key) },
                 { index, offset -> model.saveScroll(index, offset, state.route.key) }, Modifier.weight(1f),
                 canLoadMore = state.catalog.page > 0 && state.catalog.canAppend, onLoadMore = model::loadMore,
@@ -513,14 +513,14 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
             !state.catalog.loading && state.catalog.error == null && state.route.screen != TvScreen.Search -> {
                 TvStateFeedback(stringResource(if (state.catalog.hasMore) R.string.tv_empty_current_page else R.string.tv_empty_content),
                     stringResource(if (state.catalog.hasMore) R.string.tv_action_load_next_page else R.string.tv_action_refresh), if (state.catalog.hasMore) model::loadMore else model::refresh,
-                    contentFocus, Modifier.weight(1f), requestInitialFocus = state.resumeAction != "follow")
+                    if (homeSection) remember { FocusRequester() } else contentFocus, Modifier.weight(1f), requestInitialFocus = !homeSection && state.resumeAction != "follow")
             }
             state.route.screen == TvScreen.Search && !state.catalog.loading && state.catalog.error == null && state.catalog.page > 0 -> TvStateFeedback(
                 stringResource(if (state.catalog.searchUsers) R.string.tv_search_empty_user else R.string.tv_search_no_results),
                 stringResource(R.string.tv_action_search_again),
                 { enteringQuery = true }, remember { FocusRequester() }, Modifier.weight(1f))
             state.catalog.error != null && state.catalog.items.isEmpty() -> TvStateFeedback(state.catalog.error, stringResource(R.string.tv_action_reload), model::refresh,
-                if (search) remember { FocusRequester() } else contentFocus, Modifier.weight(1f))
+                if (search || homeSection) remember { FocusRequester() } else contentFocus, Modifier.weight(1f))
         }
     }
 }

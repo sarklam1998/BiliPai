@@ -6,6 +6,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class TvPlaybackOptions(
     val speed: Float = 1f,
+    val rememberSpeed: Boolean = false,
+    val lastSpeed: Float? = null,
+    val showRelated: Boolean = true,
+    val showCommentCount: Boolean = true,
     val codec: String = "",
     val seekPreview: Boolean = true,
     val miniProgress: Boolean = false,
@@ -23,6 +27,8 @@ data class TvPlaybackOptions(
     val subtitleBottom: Int = 40,
     val aspect: Int = 0,
 ) {
+    val startSpeed: Float get() = if (rememberSpeed) lastSpeed?.takeIf { it in speeds } ?: speed else speed
+
     fun seekStepMs(forward: Boolean): Long {
         val seconds = if (forward) forwardSeconds else backwardSeconds
         return (seconds.takeIf { it in seekSteps } ?: 10) * (if (forward) 1000L else -1000L)

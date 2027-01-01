@@ -133,18 +133,18 @@ internal fun TvNavigationItem(
         colors = ButtonDefaults.colors(
             containerColor = if (selected) colors.primary.copy(alpha = 0.18f) else colors.surfaceVariant,
             contentColor = if (selected) colors.primary else colors.onSurface,
-            focusedContainerColor = colors.surfaceVariant,
-            focusedContentColor = colors.onSurface,
+            focusedContainerColor = colors.onSurface,
+            focusedContentColor = colors.surface,
         ),
         border = ButtonDefaults.border(focusedBorder = Border(
-            border = BorderStroke(TvUiTokens.focusBorderWidth, colors.primary),
+            border = BorderStroke(TvUiTokens.focusBorderWidth, colors.onSurface),
             shape = MaterialTheme.shapes.medium,
         )),
         content = content,
     )
 }
 
-/** The rail returns to the actual triggering card/button, including Banner and continue-watching. */
+/** The rail returns to the actual triggering card/button, including continue-watching. */
 @Composable
 private fun rememberReturnFocus(source: MutableInteractionSource, interactive: Boolean): Modifier {
     val requester = remember { FocusRequester() }

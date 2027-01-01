@@ -53,6 +53,10 @@ class TvPreferences(context: Context) {
     var danmakuSpeed: Float
         get() = prefs.getFloat("danmaku_speed", 1f)
         set(value) { prefs.edit().putFloat("danmaku_speed", value).apply() }
+    var searchOptions: TvSearchOptions
+        get() = runCatching { Json.decodeFromString<TvSearchOptions>(prefs.getString("search_options", null) ?: "{}") }
+            .getOrDefault(TvSearchOptions())
+        set(value) { prefs.edit().putString("search_options", Json.encodeToString(value)).apply() }
     var gridDensity: Float
         get() = prefs.getFloat("grid_density", 1f)
         set(value) { prefs.edit().putFloat("grid_density", value).apply() }
@@ -96,3 +100,7 @@ class TvPreferences(context: Context) {
     fun deleteSearchHistory(word: String) { searchHistory = searchHistory.filterNot { it == word } }
     fun clearSearchHistory() { searchHistory = emptyList() }
 }
+
+
+@kotlinx.serialization.Serializable
+data class TvSearchOptions(val hot: Boolean = true, val suggestions: Boolean = true, val history: Boolean = true)

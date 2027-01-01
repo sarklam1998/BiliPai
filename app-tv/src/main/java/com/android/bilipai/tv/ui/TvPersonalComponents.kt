@@ -121,8 +121,7 @@ internal fun TvFollowingList(catalog: TvCatalogState, requester: FocusRequester,
                     .onFocusChanged { if (it.isFocused) onFocused("up:${user.mid}") }) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 100.dp).padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(FormatUtils.fixImageUrl(user.face), null, Modifier.size(52.dp).clip(CircleShape),
-                            contentScale = ContentScale.Crop)
+                        TvAvatar(user.face, Modifier.size(52.dp))
                         Column(Modifier.weight(1f)) {
                             Text(user.uname, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(user.sign, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

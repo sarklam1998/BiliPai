@@ -8,6 +8,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import com.android.purebilibili.core.util.FormatUtils
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -80,4 +85,9 @@ internal fun <T> TvSettingChoice(
         val interactive = LocalTvInteractive.current
         LaunchedEffect(interactive) { if (interactive && selected != null) focus.requestFocus() }
     }
+}
+
+@Composable
+internal fun TvAvatar(url: String, modifier: Modifier = Modifier) {
+    AsyncImage(FormatUtils.fixImageUrl(url), null, modifier.clip(CircleShape), contentScale = ContentScale.Crop)
 }

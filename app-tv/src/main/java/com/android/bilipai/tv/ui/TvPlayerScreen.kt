@@ -569,7 +569,11 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                 val original = stringResource(R.string.tv_language_original)
                 buildList {
                     add(menuSteps(R.string.tv_dialog_speed, 1..12, (state.speed * 4).toInt(),
-                        { "${it / 4f}x" }) { session.setSpeed(it / 4f) })
+                        { "${it / 4f}x" }) {
+                        val chosen = it / 4f
+                        session.setSpeed(chosen)
+                        if (playback.rememberSpeed) onPlayback(playback.copy(lastSpeed = chosen))
+                    })
                     add(menuChoice(R.string.tv_dialog_quality, state.qualities, state.actualQuality) {
                         reloadFromHere()
                         if (quality == it && state.actualQuality != it) retry++

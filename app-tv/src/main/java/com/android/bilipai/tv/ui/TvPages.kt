@@ -25,7 +25,8 @@ import com.android.purebilibili.core.ui.motion.AppMotionEasing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
@@ -78,44 +81,33 @@ internal fun TvLoginContent(state: TvUiState, requester: FocusRequester, onRefre
     val interactive = LocalTvInteractive.current
     val loggedIn = state.account != null || state.qr.phase == QrPhase.Success
     LaunchedEffect(requester, loggedIn, interactive) { if (interactive) requester.requestFocus() }
-    BoxWithConstraints(Modifier.fillMaxSize().padding(TvUiTokens.pagePadding)) {
-        val wide = maxWidth >= 640.dp && LocalDensity.current.fontScale <= 1.3f
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(stringResource(R.string.tv_login_title), style = MaterialTheme.typography.headlineLarge)
+    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (loggedIn) {
-                Text(stringResource(R.string.tv_login_signed_in_format, state.account?.uname ?: stringResource(R.string.tv_login_reading_account)), style = MaterialTheme.typography.titleLarge)
+                state.account?.let { TvAvatar(it.face, Modifier.size(96.dp)) }
+                Text(stringResource(R.string.tv_login_signed_in_format, state.account?.uname
+                    ?: stringResource(R.string.tv_login_reading_account)), style = MaterialTheme.typography.headlineMedium)
                 Text(stringResource(R.string.tv_login_sync_hint))
                 state.accountError?.let { Text(it) }
                 TvAppButton(onSignOut, Modifier.focusRequester(requester)) { Text(stringResource(R.string.tv_action_sign_out)) }
             } else {
-                val qr: @Composable () -> Unit = {
-                    // 二维码外层卡片：白底二维码保持可扫，边缘与圆角由面板提供。
-                    Box(Modifier.tvPanel(TvUiTokens.shape(ContainerLevel.Card)).padding(16.dp)) {
-                        Box(Modifier.size(250.dp).background(Color.White, TvUiTokens.shape(ContainerLevel.MediaCover))) {
-                            state.qr.bitmap?.let { Image(it.asImageBitmap(), stringResource(R.string.tv_qr_content_desc), Modifier.fillMaxSize().padding(8.dp)) }
-                        }
-                    }
+                Box(Modifier.size(250.dp).background(Color.White, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
+                    state.qr.bitmap?.let { Image(it.asImageBitmap(), stringResource(R.string.tv_qr_content_desc), Modifier.size(240.dp)) }
                 }
-                val instructions: @Composable () -> Unit = {
-                    Column(
-                        Modifier.tvPanel(TvUiTokens.shape(ContainerLevel.Card)).padding(TvUiTokens.pagePadding),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
-                    ) {
-                        Text(stringResource(R.string.tv_qr_scan_instruction), style = MaterialTheme.typography.bodyLarge)
-                        Text(when (state.qr.phase) {
-                            QrPhase.Loading -> stringResource(R.string.tv_qr_phase_loading)
-                            QrPhase.Waiting -> stringResource(R.string.tv_qr_phase_waiting)
-                            QrPhase.Scanned -> stringResource(R.string.tv_qr_phase_scanned)
-                            QrPhase.Expired -> stringResource(R.string.tv_qr_phase_expired)
-                            QrPhase.Failed -> state.qr.error ?: stringResource(R.string.tv_qr_phase_failed)
-                            QrPhase.Success -> stringResource(R.string.tv_qr_phase_success)
-                        }, modifier = Modifier.heightIn(min = 64.dp))
-                        TvAppButton(onRefresh, Modifier.focusRequester(requester), isLoading = state.qr.phase == QrPhase.Loading) { Text(stringResource(R.string.tv_action_refresh_qr)) }
-                        Text(stringResource(R.string.tv_qr_cancel_hint), style = MaterialTheme.typography.bodyMedium)
-                    }
+                Text(stringResource(R.string.tv_qr_scan_instruction), Modifier.padding(top = 12.dp), fontSize = 26.sp)
+                Text(when (state.qr.phase) {
+                    QrPhase.Loading -> stringResource(R.string.tv_qr_phase_loading)
+                    QrPhase.Waiting -> stringResource(R.string.tv_qr_phase_waiting)
+                    QrPhase.Scanned -> stringResource(R.string.tv_qr_phase_scanned)
+                    QrPhase.Expired -> stringResource(R.string.tv_qr_phase_expired)
+                    QrPhase.Failed -> state.qr.error ?: stringResource(R.string.tv_qr_phase_failed)
+                    QrPhase.Success -> stringResource(R.string.tv_qr_phase_success)
+                }, style = MaterialTheme.typography.titleMedium)
+                TvAppButton(onRefresh, Modifier.focusRequester(requester), isLoading = state.qr.phase == QrPhase.Loading) {
+                    Text(stringResource(R.string.tv_action_refresh_qr))
                 }
-                if (wide) Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) { qr(); Box(Modifier.weight(1f)) { instructions() } }
-                else { qr(); instructions() }
+                Text(stringResource(R.string.tv_qr_cancel_hint), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -125,6 +117,7 @@ private enum class SettingSection(val title: Int) {
     Playback(R.string.tv_category_player),
     Visual(R.string.tv_category_ui),
     Network(R.string.tv_category_network),
+    Plugins(R.string.tv_plugins),
     Other(R.string.tv_category_other),
     Storage(R.string.tv_category_storage),
     Info(R.string.tv_category_info),
@@ -181,6 +174,7 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
     onFilters: (com.android.bilipai.tv.TvContentFilters) -> Unit,
     onPlugin: (String) -> Unit, onSponsor: (String?) -> Unit,
     onClearImages: () -> Unit, onClearLocal: () -> Unit,
+    onSearchOptions: (com.android.bilipai.tv.TvSearchOptions) -> Unit,
     onPlayback: (TvPlaybackOptions) -> Unit, onRegions: (List<Int>) -> Unit) {
     var filterEditor by remember { mutableStateOf<Int?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -220,6 +214,9 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
                 TvSetting(R.string.tv_default_speed, hint = R.string.tv_setting_default_speed_hint, value = "${options.speed}x") {
                     playbackDialog = R.string.tv_default_speed
                 }
+                TvSetting(R.string.tv_remember_speed, checked = options.rememberSpeed) {
+                    onPlayback(options.copy(rememberSpeed = !options.rememberSpeed))
+                }
                 when (playbackDialog) {
                     R.string.tv_default_speed -> TvSettingChoice(stringResource(R.string.tv_default_speed),
                         TvPlaybackOptions.speeds.map { it to "${it}x" }, { playbackDialog = null },
@@ -249,6 +246,13 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
             }
             SettingSection.Visual -> {
                 TvSetting(R.string.tv_settings_language_label, value = currentLanguageLabel) { languageDialog = true }
+                val options = state.playback
+                TvSetting(R.string.tv_show_related, checked = options.showRelated) {
+                    onPlayback(options.copy(showRelated = !options.showRelated))
+                }
+                TvSetting(R.string.tv_show_comment_count, checked = options.showCommentCount) {
+                    onPlayback(options.copy(showCommentCount = !options.showCommentCount))
+                }
                 TvSetting(R.string.tv_region_manage) { manageRegions = true }
                 if (manageRegions) TvRegionManager(state.regions, onRegions) { manageRegions = false }
                 TvSetting(R.string.tv_settings_grid_density_label, value = gridDensityLabel(state.gridDensity)) { densityDialog = true }
@@ -262,7 +266,16 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
             }
             SettingSection.Other -> {
                 TvSetting(R.string.tv_setting_history, checked = state.privacyMode, onClick = onPrivacy)
-                Text(stringResource(R.string.tv_plugins), Modifier.padding(12.dp), style = MaterialTheme.typography.titleMedium)
+                val search = state.searchOptions
+                TvSetting(R.string.tv_search_hot_toggle, checked = search.hot) { onSearchOptions(search.copy(hot = !search.hot)) }
+                TvSetting(R.string.tv_search_suggest_toggle, checked = search.suggestions) {
+                    onSearchOptions(search.copy(suggestions = !search.suggestions))
+                }
+                TvSetting(R.string.tv_search_history_toggle, checked = search.history) {
+                    onSearchOptions(search.copy(history = !search.history))
+                }
+            }
+            SettingSection.Plugins -> {
                 TvPluginCenter(state.plugins, onPlugin, onSponsor)
                 val filters = state.filters
                 val fields = mapOf(R.string.tv_filter_titles to filters.titles,
@@ -297,7 +310,6 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
                 Text(android.os.Build.SUPPORTED_ABIS.joinToString())
                 Text(stringResource(R.string.tv_setting_version), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.tv_settings_version_format, version))
-                TvSetting(R.string.tv_action_feedback) { feedback = true }
             }
             SettingSection.About -> {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -344,26 +356,39 @@ internal fun <T> TvChoiceDialog(
     selectedValue: T? = null,
     modifier: Modifier = Modifier,
 ) {
-    val requester = remember { FocusRequester() }
     val selectedIndex = options.indexOfFirst { it.first == selectedValue }.coerceAtLeast(0)
     TvDialogFrame(onDismiss) { dismiss ->
+        val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
+        val interactive = LocalTvInteractive.current
+        val requester = remember { FocusRequester() }
+        // Only the initially selected item should claim focus, never again as the user scrolls through it.
+        var focusPending by remember { mutableStateOf(true) }
         Column(modifier.widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 440.dp)
             .tvPanel(TvUiTokens.shape(ContainerLevel.Dialog), DarkSurfaceElevated)
-            .verticalScroll(rememberScrollState()).padding(TvUiTokens.pagePadding),
-            verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Large)) {
+            .padding(TvUiTokens.pagePadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
-            options.forEachIndexed { index, (value, label) ->
-                TvNavigationItem(selected = value == selectedValue, onClick = { onChoose(value); dismiss() },
-                    modifier = Modifier.fillMaxWidth()
-                        .then(if (index == selectedIndex) Modifier.focusRequester(requester) else Modifier)) {
-                    Text((if (value == selectedValue) stringResource(R.string.tv_current_prefix) else "") + label)
+            LazyColumn(Modifier.weight(1f, fill = false), state = listState,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(options.size) { index ->
+                    val (value, label) = options[index]
+                    val initial = index == selectedIndex && focusPending
+                    TvNavigationItem(selected = value == selectedValue, onClick = { onChoose(value); dismiss() },
+                        modifier = Modifier.fillMaxWidth()
+                            .then(if (initial) Modifier.focusRequester(requester) else Modifier)) {
+                        Text((if (value == selectedValue) stringResource(R.string.tv_current_prefix) else "") + label,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (initial) LaunchedEffect(interactive) {
+                        if (interactive) focusPending = !requester.requestFocus()
+                    }
                 }
             }
             TvAppButton(onClick = dismiss,
                 modifier = if (options.isEmpty()) Modifier.focusRequester(requester) else Modifier) { Text(stringResource(R.string.tv_action_cancel)) }
+            LaunchedEffect(interactive, options.isEmpty()) {
+                if (interactive && options.isEmpty()) requester.requestFocus()
+            }
         }
-        val interactive = LocalTvInteractive.current
-        LaunchedEffect(requester, interactive) { if (interactive) requester.requestFocus() }
     }
 }
 

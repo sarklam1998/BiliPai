@@ -163,9 +163,9 @@ internal fun TvDetailContent(
     }.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wide = maxWidth >= 600.dp
-            val coverWidth = if (wide) (maxWidth * .41f).coerceAtMost(560.dp) else maxWidth
+            val coverWidth = if (wide) 260.dp else maxWidth.coerceAtMost(360.dp)
             val summary: @Composable () -> Unit = {
-                Text(info.title, style = typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                Text(info.title, style = typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 val creator = state.creator
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -182,8 +182,6 @@ internal fun TvDetailContent(
                     stringResource(R.string.tv_stat_favorites_format, tvFormatStat(context, info.stat.favorite.toLong())),
                 ).joinToString("   ·   "), style = typography.bodyMedium, color = colors.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!expanded) Text(description, style = typography.bodyLarge, maxLines = 2,
-                    color = colors.onSurfaceVariant, overflow = TextOverflow.Ellipsis)
                 DetailActionRow {
                     TvAppButton({ onPlay(info.cid) }, action("play").testTag("tv-play")) {
                         Icon(Icons.Filled.PlayArrow, null)
@@ -196,49 +194,51 @@ internal fun TvDetailContent(
                         Text(stringResource(R.string.tv_action_watch_later))
                     }
                 }
+                DetailActionRow {
+                    TvAppButton(onLike, action("like"), isLoading = state.actionBusy) {
+                        Text(stringResource(if (state.liked == true) R.string.tv_action_liked_cancel else R.string.tv_action_like))
+                    }
+                    TvAppButton({ coinDialog = true }, action("coin"), isLoading = state.actionBusy) {
+                        Text(stringResource(R.string.tv_action_coin))
+                    }
+                    TvAppButton(onFavorite, action("favorite"), isLoading = state.favoriteLoading || state.actionBusy) {
+                        Text(stringResource(R.string.tv_action_favorite))
+                    }
+                    TvAppButton(onComments, action("comments").testTag("tv-comments-entry")) {
+                        Text(stringResource(R.string.tv_comments_title) +
+                            if (state.playback.showCommentCount && info.stat.reply > 0) " · ${tvFormatStat(context, info.stat.reply.toLong())}" else "")
+                    }
+                    TvAppButton(onSpace, action("space")) { Text(stringResource(R.string.tv_action_up_space)) }
+                    TvAppButton({ expanded = !expanded }, action("expand").testTag("tv-detail-expand")) {
+                        Text(stringResource(if (expanded) R.string.tv_action_collapse_detail else R.string.tv_action_expand_detail))
+                    }
+                    if (episodes.isNotEmpty()) TvAppButton({ seasonDialog = true },
+                        action("season").widthIn(max = 380.dp).testTag("tv-season-entry")) {
+                        Text(stringResource(R.string.tv_season_count_format, seasonTitle, episodes.size),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
             if (wide) {
-                Row(horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                     DetailCover(info, state.detailResumePositionMs, Modifier.width(coverWidth))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) { summary() }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { summary() }
                 }
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DetailCover(info, state.detailResumePositionMs, Modifier.width(coverWidth))
                 summary()
             }
         }
-        DetailActionRow {
-            TvAppButton(onLike, action("like"), isLoading = state.actionBusy) {
-                Text(stringResource(if (state.liked == true) R.string.tv_action_liked_cancel else R.string.tv_action_like))
-            }
-            TvAppButton({ coinDialog = true }, action("coin"), isLoading = state.actionBusy) {
-                Text(stringResource(R.string.tv_action_coin))
-            }
-            TvAppButton(onFavorite, action("favorite"), isLoading = state.favoriteLoading || state.actionBusy) {
-                Text(stringResource(R.string.tv_action_favorite))
-            }
-            TvAppButton(onComments, action("comments").testTag("tv-comments-entry")) {
-                Text(stringResource(R.string.tv_comments_title) +
-                    if (info.stat.reply > 0) " · ${tvFormatStat(context, info.stat.reply.toLong())}" else "")
-            }
-            TvAppButton(onSpace, action("space")) { Text(stringResource(R.string.tv_action_up_space)) }
-            TvAppButton({ expanded = !expanded }, action("expand").testTag("tv-detail-expand")) {
-                Text(stringResource(if (expanded) R.string.tv_action_collapse_detail else R.string.tv_action_expand_detail))
-            }
-            if (episodes.isNotEmpty()) TvAppButton({ seasonDialog = true },
-                action("season").widthIn(max = 380.dp).testTag("tv-season-entry")) {
-                Text(stringResource(R.string.tv_season_count_format, seasonTitle, episodes.size),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
         if (expanded) DetailDescription(description, action("description"))
+        else Text(description, style = typography.bodyMedium, maxLines = 2,
+            color = colors.secondary, overflow = TextOverflow.Ellipsis)
         if (partIds.isNotEmpty()) {
             Text(stringResource(R.string.tv_section_episodes) + "   ·   ${parts.size}", style = typography.titleLarge)
             LazyRow(state = partState, contentPadding = rowPadding, horizontalArrangement = spacing) {
                 items(parts, key = { it.cid }) { page ->
                     val current = page.cid == info.cid
                     TvNavigationItem(current, { onPlay(page.cid) },
-                        action("part:${page.cid}").width(206.dp).heightIn(min = 72.dp).testTag("tv-part:${page.cid}")) {
+                        action("part:${page.cid}").width(200.dp).heightIn(min = 72.dp).testTag("tv-part:${page.cid}")) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             val duration = if (page.duration > 0) "   ·   " + FormatUtils.formatDuration(page.duration.toInt()) else ""
                             Text((if (current) stringResource(R.string.tv_current_prefix) else "") + "P${page.page}" + duration,
@@ -272,7 +272,7 @@ internal fun TvDetailContent(
 @Composable
 private fun DetailActionRow(content: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup().padding(5.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp), content = content)
+        horizontalArrangement = Arrangement.spacedBy(4.dp), content = content)
 }
 
 internal suspend fun LazyListState.reveal(index: Int) {
@@ -288,7 +288,7 @@ private fun DetailCover(info: ViewInfo, resumeMs: Long, modifier: Modifier) {
         if (info.pubdate > 0) java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
             .format(java.util.Date(info.pubdate * 1000)) else ""
     }
-    Box(modifier.aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(TvMediaColors.Panel)) {
+    Box(modifier.aspectRatio(1.6f).clip(RoundedCornerShape(12.dp)).background(TvMediaColors.Panel)) {
         AsyncImage(FormatUtils.fixImageUrl(info.pic), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .88f))))

@@ -159,6 +159,7 @@ data class TvUiState(
     val account: NavData? = null, val accountError: String? = null, val qr: TvQrState = TvQrState(),
     val query: String = "", val searchHistory: List<String> = emptyList(), val trending: List<String> = emptyList(),
     val suggest: List<String> = emptyList(),
+    val searchOptions: TvSearchOptions = TvSearchOptions(),
     val regions: List<Int> = com.android.bilipai.tv.ui.regionLabels.keys.toList(),
     val plugins: TvPluginState = TvPluginState(),
     val filters: TvContentFilters = TvContentFilters(),
@@ -191,7 +192,7 @@ internal fun TvUiState.videoRoute(video: VideoItem): TvRoute {
     }
     val cid = recent?.cid?.takeIf { it > 0L } ?: video.cid
     return if (playback.autoPlay) TvRoute(TvScreen.Player, video.bvid, aid, cid = cid,
-        label = video.title, speed = playback.speed)
+        label = video.title, speed = playback.startSpeed)
     else TvRoute(TvScreen.Detail, video.bvid, aid, cid = cid)
 }
 
@@ -212,7 +213,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     private val details = mutableMapOf<String, ViewInfo>()
     private val commentsStates = mutableMapOf<String, TvCommentsState>()
     private val mutableState = MutableStateFlow(TvUiState(route = stack.last(), rootScreen = stack.first().screen,
-        query = savedState["query"] ?: "", searchHistory = preferences.searchHistory,
+        query = savedState["query"] ?: "", searchHistory = preferences.searchHistory, searchOptions = preferences.searchOptions,
         regions = preferences.regions, catalog = TvCatalogState(regionTid = preferences.regions.first()),
         filters = preferences.filters, playback = preferences.playback, quality = preferences.quality, autoContinue = preferences.autoContinue, privacyMode = preferences.privacyMode,
         danmakuEnabled = preferences.danmakuEnabled, reduceMotion = preferences.reduceMotion, simpleEffects = preferences.simpleEffects,
@@ -364,13 +365,13 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     fun play(cid: Long, fromStart: Boolean = false) {
         val info = mutableState.value.detail ?: return
         navigate(TvRoute(TvScreen.Player, info.bvid, info.aid, cid = cid, label = info.title,
-            startPositionMs = if (fromStart) 0L else null, speed = state.value.playback.speed))
+            startPositionMs = if (fromStart) 0L else null, speed = state.value.playback.startSpeed))
     }
 
     /** 合集分集直达播放：分集未经详情页，直接携带 bvid/aid/cid 进播放器。 */
     fun playEpisode(bvid: String, aid: Long, cid: Long, label: String = "") {
         if (cid <= 0L || (bvid.isBlank() && aid <= 0L)) return
-        navigate(TvRoute(TvScreen.Player, bvid, aid, cid = cid, label = label, speed = state.value.playback.speed))
+        navigate(TvRoute(TvScreen.Player, bvid, aid, cid = cid, label = label, speed = state.value.playback.startSpeed))
     }
 
     /** 详情页评论入口：按当前视频打开只读评论页。 */
@@ -620,7 +621,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
             }
             TvScreen.Settings -> Unit
             TvScreen.Search -> {
-                loadTrending()
+                if (state.value.searchOptions.hot) loadTrending()
                 if (mutableState.value.query.isNotBlank() && mutableState.value.catalog.page == 0) loadCatalog()
             }
             else -> if (mutableState.value.catalog.page == 0) loadCatalog()
@@ -636,7 +637,8 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     fun search(query: String) {
         val clean = query.trim()
         if (clean.isBlank()) return
-        preferences.recordSearch(clean); savedState["query"] = clean
+        if (!state.value.privacyMode) preferences.recordSearch(clean)
+        savedState["query"] = clean
         suggestJob?.cancel()
         mutableState.update { it.copy(query = clean, searchHistory = preferences.searchHistory, suggest = emptyList(),
             catalog = TvCatalogState(searchOrder = it.catalog.searchOrder, searchDuration = it.catalog.searchDuration)) }
@@ -823,12 +825,14 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 playbackLoader.prefetch(info.bvid, info.cid, quality)
             }
         }
-        mutableState.update { it.copy(related = emptyList(), relatedLoading = true, creator = null) }
+        val showRelated = state.value.playback.showRelated
+        mutableState.update { it.copy(related = emptyList(), relatedLoading = showRelated, creator = null) }
         detailExtrasJob = viewModelScope.launch {
             launch {
                 val stats = VideoCatalogRepository.getCreatorCardStats(info.owner.mid).getOrNull()
                 if (ticket == revision && stats != null) mutableState.update { it.copy(creator = stats) }
             }
+            if (!showRelated) return@launch
             val related = withContext(Dispatchers.IO) {
                 VideoCatalogRepository.getRelatedVideos(info.bvid).map { it.toVideoItem() }
             }
@@ -1249,8 +1253,16 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
 
     /** Cancel pending suggestions as soon as the user edits the text. */
     private var suggestJob: Job? = null
+    fun updateSearchOptions(options: TvSearchOptions) {
+        preferences.searchOptions = options
+        suggestJob?.cancel()
+        mutableState.update { it.copy(searchOptions = options, suggest = emptyList(),
+            trending = if (options.hot) it.trending else emptyList()) }
+    }
+
     fun querySuggest(keyword: String) {
         suggestJob?.cancel()
+        if (!state.value.searchOptions.suggestions) return
         val clean = keyword.trim()
         if (clean.isBlank()) { mutableState.update { it.copy(suggest = emptyList()) }; return }
         mutableState.update { it.copy(suggest = emptyList()) }
