@@ -55,4 +55,31 @@ class TvMediaTransportTest {
             server.stop(0)
         }
     }
+
+    @Test fun truncatedBodyMovesTheResumedRequestToBackup() {
+        val main = "https://one.example/video"
+        val backup = "https://two.example/video"
+        val seen = mutableListOf<String>()
+        val client = OkHttpClient.Builder()
+            .addInterceptor(TvCdnInterceptor(listOf(listOf(main, backup))))
+            .addInterceptor { chain ->
+                val request = chain.request()
+                seen += "${request.url} ${request.header("Range")}"
+                val first = request.url.host == "one.example"
+                val data = okio.Buffer().writeUtf8(if (first) "ab" else "cd")
+                val body = object : okhttp3.ResponseBody() {
+                    override fun contentLength() = if (first) 4L else 2L
+                    override fun contentType() = null
+                    override fun source() = data
+                }
+                okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+                    .code(206).message("Partial Content").body(body)
+                    .header("Content-Range", if (first) "bytes 0-3/4" else "bytes 2-3/4").build()
+            }.build()
+        fun range(offset: Int) = client.newCall(Request.Builder().url(main)
+            .header("Range", "bytes=$offset-3").build()).execute().use { it.body.string() }
+        assertThrows(java.io.EOFException::class.java) { range(0) }
+        assertEquals("cd", range(2))
+        assertEquals(listOf("$main bytes=0-3", "$backup bytes=2-3"), seen)
+    }
 }

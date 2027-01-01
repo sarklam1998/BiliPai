@@ -9,6 +9,10 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.Response
+import okhttp3.ResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -38,6 +42,36 @@ internal fun validTvRange(range: String?, status: Int, contentRange: String?, le
 internal class TvCdnInterceptor(groups: List<List<String>>) : Interceptor {
     private class Track(val urls: List<HttpUrl>) {
         @Volatile var working: HttpUrl? = null
+        @Volatile var broken: HttpUrl? = null
+
+        // A 206 header can be valid even if the socket dies halfway through this chunk.
+        // Let Media3 choose the resume offset. Never splice bytes into an open response.
+        fun monitor(response: Response, url: HttpUrl, call: okhttp3.Call): Response {
+            working = url
+            broken = null
+            if (urls.size < 2) return response
+            val body = response.body
+            val expected = body.contentLength()
+            val source = object : ForwardingSource(body.source()) {
+                var received = 0L
+                override fun read(sink: Buffer, byteCount: Long): Long {
+                    try {
+                        val count = super.read(sink, byteCount)
+                        if (count > 0) received += count
+                        if (count < 0 && received < expected) throw java.io.EOFException("Truncated media segment")
+                        return count
+                    } catch (failure: IOException) {
+                        if (!call.isCanceled()) broken = url
+                        throw failure
+                    }
+                }
+            }.buffer()
+            return response.newBuilder().body(object : ResponseBody() {
+                override fun contentType() = body.contentType()
+                override fun contentLength() = expected
+                override fun source() = source
+            }).build()
+        }
     }
     private val tracks = buildMap {
         for (group in groups) {
@@ -50,7 +84,8 @@ internal class TvCdnInterceptor(groups: List<List<String>>) : Interceptor {
         val request = chain.request()
         val track = tracks[request.url]
         if (request.method != "GET" || track == null) return chain.proceed(request)
-        val choices = (listOfNotNull(track.working, request.url) + track.urls).distinct()
+        val broken = track.broken
+        val choices = (listOfNotNull(track.working, request.url) + track.urls).distinct().sortedBy { it == broken }
         var failure: IOException? = null
         for (url in choices) {
             if (chain.call().isCanceled() || Thread.currentThread().isInterrupted) throw IOException("Cancelled")
@@ -63,8 +98,7 @@ internal class TvCdnInterceptor(groups: List<List<String>>) : Interceptor {
             // Preserve the end-of-file handling in OkHttpDataSource for an open-ended progressive seek.
             if (response.code == 416 && url == choices.last()) return response
             if (validTvRange(request.header("Range"), response.code, response.header("Content-Range"), response.body.contentLength())) {
-                track.working = url
-                return response
+                return track.monitor(response, url, chain.call())
             }
             if (!response.isSuccessful && url == choices.last()) return response
             response.close()
