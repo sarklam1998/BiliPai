@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.geometry.Size
 import com.android.bilipai.tv.TvPlaybackOptions
 import com.android.bilipai.tv.TvMediaCache
+import com.android.bilipai.tv.TvStartupTiming
 import com.android.bilipai.tv.tvLoadControl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -87,7 +88,7 @@ private enum class PlayerDialog { Quality, Speed, Episodes, Audio, Language, Sub
 
 @Composable
 internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Boolean, danmakuEnabled: Boolean,
-    loader: com.android.bilipai.tv.TvPlaybackLoader, privacyMode: Boolean,
+    loader: com.android.bilipai.tv.TvPlaybackLoader, privacyMode: Boolean, enteredMs: Long,
     nextRelated: suspend (String) -> VideoItem?, onPlayRelated: (SharedPlaybackState, VideoItem) -> Unit,
     sponsorOptions: com.android.bilipai.tv.TvSponsorOptions? = null,
     blockedDanmaku: String, playback: TvPlaybackOptions, onToggleDanmaku: () -> Unit,
@@ -95,10 +96,15 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     onCheckpoint: (SharedPlaybackState) -> Unit, onBack: (SharedPlaybackState) -> Unit, onLogin: (SharedPlaybackState) -> Unit = {}) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
+    val timing = remember { if (privacyMode) null else TvStartupTiming(enteredMs, android.os.SystemClock::elapsedRealtime) }
     val session = remember {
         SharedPlaybackSession(context, preferredVideoCodec = playback.codec.ifEmpty { "avc1" },
             mediaFactory = TvMediaCache.factory(context, privacyMode),
-            loadControl = tvLoadControl(context), loadPlayback = loader::load)
+            loadControl = tvLoadControl(context),
+            loadPlayback = { request, refresh ->
+                timing?.requestStarted()
+                loader.load(request, refresh).also { if (it.isSuccess) timing?.dataReady() }
+            })
     }
     val playbackState = session.state.collectAsStateWithLifecycle()
     val state by playbackState
@@ -138,8 +144,18 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) {
             session.pause(); session.tick(); latestCheckpoint(session.state.value)
         } }
+        val frames = object : androidx.media3.common.Player.Listener {
+            override fun onRenderedFirstFrame() {
+                timing?.rendered()?.let { android.util.Log.i("BiliPaiTV.Startup", it) }
+            }
+        }
         owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer); session.close() }
+        session.player.addListener(frames)
+        onDispose {
+            owner.lifecycle.removeObserver(observer)
+            session.player.removeListener(frames)
+            session.close()
+        }
     }
     LaunchedEffect(session) { session.setSpeed(route.speed) }
     LaunchedEffect(session, cid, quality, retry, audioQuality, audioLanguage) {
@@ -147,13 +163,13 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         appliedRetry = retry
         session.load(SharedPlaybackRequest(route.bvid, route.aid, cid, quality, startPosition, audioQuality, audioLanguage),
             playOnLoad && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED), refresh = manualRetry)
+        if (session.state.value.status == PlaybackStatus.Ready) timing?.prepared()
     }
     LaunchedEffect(session, cid, quality, retry, audioQuality, audioLanguage) {
         session.state.map { it.failure }.filterNotNull().distinctUntilChangedBy { it.episode }.collect { session.recover() }
     }
     // Keep auxiliary requests and the danmaku renderer out of the first frame's CPU/network budget.
-    val showExtras = state.firstFrameRendered && state.status != PlaybackStatus.Failed &&
-        (cid <= 0 || state.info?.cid == cid)
+    val showExtras = state.firstFrameRendered && state.status != PlaybackStatus.Failed && state.info != null
     LaunchedEffect(state.info?.bvid, state.info?.cid, subtitleInfoRetry, showExtras) {
         if (showExtras && (subtitles.cid != state.info?.cid || subtitleInfoRetry > 0)) {
             state.info?.let { subtitleHolder.loadMetadata(it.bvid, it.cid) }
@@ -237,7 +253,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         }
     }
 
-    val sponsor = rememberTvSponsor(sponsorOptions, state, session, cid, dialog != null || pendingSeek != null)
+    val sponsor = rememberTvSponsor(sponsorOptions, state, session, activeCid, dialog != null || pendingSeek != null)
     val skipPrompt = sponsor.prompt?.takeIf { !controls }
     fun leavePlayer() { session.pause(); session.tick(); onBack(session.state.value) }
     fun interact() { lastInteraction = android.os.SystemClock.elapsedRealtime() }

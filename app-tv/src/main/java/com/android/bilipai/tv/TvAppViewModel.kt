@@ -160,6 +160,8 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     private val preferences = TvPreferences(application)
     private val recent = RecentPlaybackStore(application)
     internal val playbackLoader = TvPlaybackLoader(viewModelScope)
+    internal var playerEntryMs = 0L
+        private set
     private var warmup: Job? = null
     private var mediaWarmup: Job? = null
     private var warmPart: Pair<String, Long>? = null
@@ -509,6 +511,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
 
     private fun loadRoute() {
         val route = mutableState.value.route
+        playerEntryMs = if (route.screen == TvScreen.Player) android.os.SystemClock.elapsedRealtime() else 0L
         mediaWarmup?.cancel()
         if (route.screen != TvScreen.Player || warmPart != (route.bvid to route.cid)) {
             warmup?.cancel()
