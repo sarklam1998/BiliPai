@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.geometry.Size
 import com.android.bilipai.tv.TvPlaybackOptions
+import com.android.bilipai.tv.tvLoadControl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -93,7 +94,10 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     onCheckpoint: (SharedPlaybackState) -> Unit, onBack: (SharedPlaybackState) -> Unit, onLogin: (SharedPlaybackState) -> Unit = {}) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    val session = remember { SharedPlaybackSession(context, preferredVideoCodec = playback.codec.ifEmpty { "avc1" }, loadPlayback = loader::load) }
+    val session = remember {
+        SharedPlaybackSession(context, preferredVideoCodec = playback.codec.ifEmpty { "avc1" },
+            loadControl = tvLoadControl(context), loadPlayback = loader::load)
+    }
     val playbackState = session.state.collectAsStateWithLifecycle()
     val state by playbackState
     var cid by remember { mutableLongStateOf(route.cid) }
@@ -145,8 +149,13 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     LaunchedEffect(session, cid, quality, retry, audioQuality, audioLanguage) {
         session.state.map { it.failure }.filterNotNull().distinctUntilChangedBy { it.episode }.collect { session.recover() }
     }
-    LaunchedEffect(state.info?.bvid, state.info?.cid, subtitleInfoRetry) {
-        state.info?.let { subtitleHolder.loadMetadata(it.bvid, it.cid) }
+    // Keep auxiliary requests and the danmaku renderer out of the first frame's CPU/network budget.
+    val showExtras = state.firstFrameRendered && state.status != PlaybackStatus.Failed &&
+        (cid <= 0 || state.info?.cid == cid)
+    LaunchedEffect(state.info?.bvid, state.info?.cid, subtitleInfoRetry, showExtras) {
+        if (showExtras && (subtitles.cid != state.info?.cid || subtitleInfoRetry > 0)) {
+            state.info?.let { subtitleHolder.loadMetadata(it.bvid, it.cid) }
+        }
     }
     LaunchedEffect(subtitles.cid, subtitles.selected?.trackKey, subtitleRetry) { subtitleHolder.loadCues() }
     LaunchedEffect(session, owner) {
@@ -324,7 +333,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
             descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
             keepScreenOn = true
         } }, update = { it.player = session.player; it.keepScreenOn = state.playing }, modifier = Modifier.fillMaxSize())
-        if (danmakuEnabled && state.status != PlaybackStatus.Failed) {
+        if (danmakuEnabled && showExtras) {
             TvDanmakuOverlay(blocked = blockedDanmaku, session = session, state = state, cid = activeCid, settings = danmakuSettings, modifier = Modifier.fillMaxSize())
         }
         val sponsorMessage = skipPrompt?.let { stringResource(R.string.tv_sponsor_prompt, it.categoryName) }
@@ -363,7 +372,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         }
         // A pointer has its own activation surface; the native video view never owns D-pad focus.
         if (!controls && state.status != PlaybackStatus.Failed) Box(Modifier.fillMaxSize().clickable { interact(); controls = true })
-        if (state.status != PlaybackStatus.Failed) TvSubtitleOverlay(session, subtitles.cues, controls && dialog == null)
+        if (showExtras && subtitles.cid == activeCid) TvSubtitleOverlay(session, subtitles.cues, controls && dialog == null)
         if (state.status == PlaybackStatus.Loading || state.status == PlaybackStatus.Recovering || state.buffering) {
             Text(state.recoveryStage ?: stringResource(if (state.status == PlaybackStatus.Recovering) R.string.tv_player_recovering else R.string.tv_loading), modifier = Modifier.align(Alignment.Center).background(TvMediaColors.Panel, TvUiTokens.shape(ContainerLevel.Card)).padding(20.dp))
         }

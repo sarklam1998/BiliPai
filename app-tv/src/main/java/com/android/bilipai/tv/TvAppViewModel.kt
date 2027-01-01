@@ -210,6 +210,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     fun start() {
         if (started) return
         started = true
+        viewModelScope.launch(Dispatchers.Default) { com.android.purebilibili.core.player.PlaybackTrackSelector.warmUp() }
         viewModelScope.launch {
             val loadPlugins = launch { plugins.load() }
             withContext(Dispatchers.IO) { TokenManager.awaitRestore() }

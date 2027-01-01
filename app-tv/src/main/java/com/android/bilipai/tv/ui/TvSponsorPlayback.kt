@@ -39,8 +39,8 @@ internal fun rememberTvSponsor(
     var notice by remember(bvid, cid) { mutableStateOf<String?>(null) }
     val failed = stringResource(R.string.tv_sponsor_failed)
     val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(bvid, cid, active, categories) {
-        if (!active) return@LaunchedEffect
+    LaunchedEffect(bvid, cid, active, categories, state.firstFrameRendered) {
+        if (!active || !state.firstFrameRendered || raw.isNotEmpty()) return@LaunchedEffect
         try {
             raw = SponsorBlockRepository.loadSegments(bvid, cid, categories.toList())
         } catch (cancelled: CancellationException) {
