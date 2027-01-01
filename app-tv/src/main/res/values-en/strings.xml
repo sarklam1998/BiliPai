@@ -378,4 +378,6 @@
     <string name="tv_search_space">Space</string>
     <string name="tv_search_recent">Recent searches</string>
     <string name="tv_search_reset">Clear</string>
+    <string name="tv_player_settings">Playback settings</string>
+    <string name="tv_panel_return">Back</string>
 </resources>

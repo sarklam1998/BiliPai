@@ -378,4 +378,6 @@
     <string name="tv_search_space">空格</string>
     <string name="tv_search_recent">最近搜尋</string>
     <string name="tv_search_reset">清空</string>
+    <string name="tv_player_settings">播放設定</string>
+    <string name="tv_panel_return">返回上一層</string>
 </resources>

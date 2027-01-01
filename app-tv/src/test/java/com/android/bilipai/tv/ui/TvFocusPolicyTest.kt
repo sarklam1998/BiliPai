@@ -23,6 +23,16 @@ class TvFocusPolicyTest {
         assertEquals(TvPlayerBackAction.LeavePlayer, resolveTvPlayerBack(false, false, false))
     }
 
+    @Test fun playerMenuReturnsThroughItsActualEntryPoint() {
+        assertNull(playerPanelParent(PlayerDialog.Danmaku, fromSettings = false))
+        assertEquals(PlayerDialog.Danmaku, playerPanelParent(PlayerDialog.DanmakuArea, true))
+        assertEquals(PlayerDialog.Settings, playerPanelParent(PlayerDialog.Danmaku, true))
+        assertEquals(PlayerDialog.Settings, playerPanelParent(PlayerDialog.Audio, true))
+        assertEquals(PlayerDialog.Settings, playerPanelParent(PlayerDialog.Subtitles, true))
+        assertNull(playerPanelParent(PlayerDialog.Settings, true))
+        assertNull(playerPanelParent(PlayerDialog.Quality, false))
+    }
+
     @Test fun homeFitsFiveColumnsAt960DpAndScalesWithText() {
         assertEquals(5, tvGridColumns(960f - 76f - 28f, 14f, 1f, 1f))
         assertEquals(6, tvGridColumns(1280f - 76f - 28f, 14f, 1f, 1f))

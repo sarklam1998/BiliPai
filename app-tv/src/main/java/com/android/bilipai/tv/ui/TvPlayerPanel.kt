@@ -2,6 +2,8 @@ package com.android.bilipai.tv.ui
 
 import android.view.KeyEvent
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -30,6 +32,14 @@ import com.android.bilipai.tv.R
 import com.android.bilipai.tv.ui.components.TvAppButton
 import com.android.bilipai.tv.ui.components.TvNavigationItem
 
+internal fun playerPanelParent(panel: PlayerDialog?, fromSettings: Boolean): PlayerDialog? = when (panel) {
+    PlayerDialog.DanmakuSize, PlayerDialog.DanmakuOpacity, PlayerDialog.DanmakuSpeed,
+    PlayerDialog.DanmakuArea -> PlayerDialog.Danmaku
+    PlayerDialog.Danmaku, PlayerDialog.Audio, PlayerDialog.Language, PlayerDialog.Subtitles ->
+        if (fromSettings) PlayerDialog.Settings else null
+    else -> null
+}
+
 /** Keep the video visible. The owner decides whether a choice closes the panel or opens a submenu. */
 @Composable
 internal fun <T> TvPlayerPanel(
@@ -51,9 +61,11 @@ internal fun <T> TvPlayerPanel(
             if (key.action == KeyEvent.ACTION_UP) onDismiss()
             true
         }, contentAlignment = Alignment.CenterEnd) {
-            val width = (maxWidth * .43f).coerceIn(340.dp, 480.dp).coerceAtMost(maxWidth)
+            val width = (maxWidth * .40f).coerceIn(334.dp, 496.dp).coerceAtMost(maxWidth)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                0f to Color.Transparent, .55f to Color.Black.copy(alpha = .18f), 1f to TvMediaColors.Deep)))
             Column(Modifier.width(width).fillMaxHeight().background(TvMediaColors.Deep.copy(alpha = .96f))
-                .safeDrawingPadding().padding(horizontal = 24.dp, vertical = 20.dp).testTag("tv-player-panel"),
+                .safeDrawingPadding().padding(horizontal = 18.dp, vertical = 16.dp).testTag("tv-player-panel"),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f),
@@ -62,11 +74,11 @@ internal fun <T> TvPlayerPanel(
                         color = MaterialTheme.colorScheme.primary)
                 }
                 LazyColumn(state = list, modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    contentPadding = PaddingValues(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(options) { index, (value, label) ->
                         val selected = selectedValue != null && value == selectedValue
                         TvNavigationItem(selected, { onChoose(value) },
-                            Modifier.fillMaxWidth().heightIn(min = 58.dp)
+                            Modifier.fillMaxWidth().heightIn(min = 50.dp)
                                 .then(if (index == entry) Modifier.focusRequester(requester) else Modifier)
                                 .testTag("tv-player-option:$index")) {
                             Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
@@ -76,9 +88,9 @@ internal fun <T> TvPlayerPanel(
                         }
                     }
                 }
-                TvAppButton(onDismiss, Modifier.then(if (entry == null) Modifier.focusRequester(requester) else Modifier)) {
+                TvAppButton(onDismiss, Modifier.fillMaxWidth().then(if (entry == null) Modifier.focusRequester(requester) else Modifier)) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null)
-                    Text(stringResource(R.string.tv_action_close))
+                    Text(stringResource(R.string.tv_panel_return))
                 }
             }
         }

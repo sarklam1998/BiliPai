@@ -111,7 +111,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                     loader = viewModel.playbackLoader, privacyMode = state.privacyMode, enteredMs = viewModel.playerEntryMs,
                     nextRelated = viewModel::nextRelated, onPlayRelated = viewModel::playRelated,
                     sponsorOptions = state.plugins.activeSponsor,
-                    blockedDanmaku = if (state.plugins.danmakuFilter) state.filters.danmaku else "", playback = state.playback, onToggleDanmaku = viewModel::toggleDanmaku,
+                    blockedDanmaku = if (state.plugins.danmakuFilter) state.filters.danmaku else "", playback = state.playback, onPlayback = viewModel::updatePlayback, onToggleDanmaku = viewModel::toggleDanmaku,
                     danmakuSettings = state.danmakuSettings, onUpdateDanmakuSettings = viewModel::updateDanmakuSettings,
                     onCheckpoint = viewModel::checkpointPlayback, onBack = viewModel::finishPlayback, onLogin = { viewModel.requestLogin("player", it) }) }
             }
