@@ -74,7 +74,7 @@ fun TvVideoGrid(
     showCoverProgress: Boolean = false,
     densityScale: Float = 1f, onDensityChange: (Float) -> Unit = {},
     requestInitialFocus: Boolean = true,
-
+    home: Boolean = false,
 ) {
     val interactive = LocalTvInteractive.current
     val reduceMotion = LocalTvReduceMotion.current
@@ -156,8 +156,10 @@ fun TvVideoGrid(
             }
         }
     ) {
-        val availableWidth = (maxWidth - TvUiTokens.gridPadding * 2).value
-        val columns = tvGridColumns(availableWidth, TvUiTokens.cardGap.value, LocalDensity.current.fontScale, densityScale)
+        val gap = if (home) TvUiTokens.homeGridGap else TvUiTokens.cardGap
+        val padding = if (home) TvUiTokens.homeGridGap else TvUiTokens.gridPadding
+        val availableWidth = (maxWidth - padding * 2).value
+        val columns = tvGridColumns(availableWidth, gap.value, LocalDensity.current.fontScale, densityScale, home)
         // 滚动近末行即自动追加下一页（分页不抢焦点；失败后由 ViewModel 阻断自动重试）
         LaunchedEffect(gridState, canLoadMore, interactive, columns) {
             snapshotFlow {
@@ -168,8 +170,8 @@ fun TvVideoGrid(
             }
         }
         LazyVerticalGrid(columns = GridCells.Fixed(columns), state = gridState,
-            contentPadding = PaddingValues(TvUiTokens.gridPadding), horizontalArrangement = Arrangement.spacedBy(TvUiTokens.cardGap),
-            verticalArrangement = Arrangement.spacedBy(TvUiTokens.cardGap), modifier = Modifier.fillMaxSize().testTag("tv-grid")) {
+            contentPadding = PaddingValues(padding), horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap), modifier = Modifier.fillMaxSize().testTag("tv-grid")) {
             itemsIndexed(state.items, key = { _, item -> item.tvId() }, contentType = { _, _ -> "tv_video" }) { index, item ->
                 val requester = requesters.getValue(item.tvId())
                 val cardSupportingContent: (@Composable () -> Unit)? = if (supportingContent != null) {
@@ -187,7 +189,7 @@ fun TvVideoGrid(
                     .focusProperties { if (index % columns == 0) left = navigationFocus }
                     .onFocusChanged { if (it.isFocused) onFocused(item.tvId()) }
                     .testTag("video:${item.tvId()}"),
-                    supportingContent = cardSupportingContent)
+                    compact = home && densityScale <= 1f, supportingContent = cardSupportingContent)
             }
         }
         if (zoomMode) {

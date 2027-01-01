@@ -60,19 +60,21 @@ internal fun TvSkeletonCard(modifier: Modifier = Modifier) {
 }
 
 /**
- * 首屏加载骨架网格：列数算法与 [com.android.bilipai.tv.ui.TvVideoGrid] 一致，铺满可用空间的两行占位。
+ * 首屏加载骨架网格：列数算法与 [com.android.bilipai.tv.ui.TvVideoGrid] 一致，跟随首页密度调整占位。
  */
 @Composable
-internal fun TvSkeletonGrid(modifier: Modifier = Modifier, densityScale: Float = 1f) {
+internal fun TvSkeletonGrid(modifier: Modifier = Modifier, densityScale: Float = 1f, home: Boolean = false) {
     BoxWithConstraints(modifier) {
-        val availableWidth = (maxWidth - TvUiTokens.gridPadding * 2).value
-        val columns = tvGridColumns(availableWidth, TvUiTokens.cardGap.value, LocalDensity.current.fontScale, densityScale)
+        val gap = if (home) TvUiTokens.homeGridGap else TvUiTokens.cardGap
+        val padding = if (home) TvUiTokens.homeGridGap else TvUiTokens.gridPadding
+        val availableWidth = (maxWidth - padding * 2).value
+        val columns = tvGridColumns(availableWidth, gap.value, LocalDensity.current.fontScale, densityScale, home)
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = TvUiTokens.gridPadding),
-            verticalArrangement = Arrangement.spacedBy(TvUiTokens.cardGap),
+            Modifier.fillMaxWidth().padding(padding),
+            verticalArrangement = Arrangement.spacedBy(gap),
         ) {
-            repeat(2) {
-                Row(horizontalArrangement = Arrangement.spacedBy(TvUiTokens.cardGap)) {
+            repeat(if (home && densityScale <= 1f) 3 else 2) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     repeat(columns) {
                         TvSkeletonCard(Modifier.weight(1f))
                     }

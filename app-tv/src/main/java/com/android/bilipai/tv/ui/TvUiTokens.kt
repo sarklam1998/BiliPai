@@ -27,6 +27,7 @@ internal val LocalTvInteractive = staticCompositionLocalOf { true }
 
 internal object TvUiTokens {
     val pagePadding = AppSpacingTokens.DoubleExtraLarge
+    val homeGridGap = 10.dp
     val gridPadding = 14.dp
     val cardGap = 14.dp
     val cardPadding = 9.dp

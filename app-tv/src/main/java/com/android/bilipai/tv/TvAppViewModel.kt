@@ -105,6 +105,18 @@ internal val TvScreen.isCatalog: Boolean
     }
 
 // Keep pagination failures local to the affected page.
+/** Retain the two fixed tabs and the last three regions without growing with every channel visited. */
+internal fun switchHomeCatalog(
+    catalogs: MutableMap<String, TvCatalogState>, current: TvCatalogState, tab: Int, defaultRegion: Int,
+): TvCatalogState {
+    fun key(id: Int) = "Home:tab:$id"
+    val restored = catalogs.remove(key(tab))
+    catalogs[key(current.homeTab)] = current.copy(loading = false)
+    val regions = catalogs.keys.filter { it.startsWith("Home:tab:") && catalogs.getValue(it).homeTab > 0 }
+    regions.dropLast(3).forEach { catalogs.remove(it) }
+    return restored ?: TvCatalogState(homeTab = tab, regionTid = tab.takeIf { it > 0 } ?: defaultRegion)
+}
+
 internal val TvCatalogState.canAppend: Boolean
     get() = hasMore && !loading && error == null
 
@@ -1210,11 +1222,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         }
         contentJob?.cancel()
         revision++
-        // Keep the recommendation, popular and last visited regional lists, including their focus.
-        fun cacheKey(id: Int) = "Home:tab:${homeFeed(id)}"
-        catalogs[cacheKey(current.catalog.homeTab)] = current.catalog.copy(loading = false)
-        val next = catalogs.remove(cacheKey(tab))?.takeIf { it.homeTab == tab }
-            ?: TvCatalogState(homeTab = tab, regionTid = tab.takeIf { it > 0 } ?: current.regions.first())
+        val next = switchHomeCatalog(catalogs, current.catalog, tab, current.regions.first())
         mutableState.update { it.copy(catalog = next) }
         if (next.page == 0) loadCatalog()
     }

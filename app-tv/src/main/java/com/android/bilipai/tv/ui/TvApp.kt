@@ -289,9 +289,9 @@ private fun TvHomeContent(
                     { index, offset -> model.saveScroll(index, offset, state.route.key) }, Modifier.weight(1f),
                     canLoadMore = catalog.page > 0 && catalog.canAppend, onLoadMore = model::loadMore,
                     showCoverProgress = true, densityScale = state.gridDensity, onDensityChange = model::updateGridDensity,
-                    requestInitialFocus = restoring)
+                    requestInitialFocus = restoring, home = true)
             }
-            catalog.loading -> TvSkeletonGrid(Modifier.weight(1f), state.gridDensity)
+            catalog.loading -> TvSkeletonGrid(Modifier.weight(1f), state.gridDensity, home = true)
             else -> TvStateFeedback(catalog.error ?: stringResource(R.string.tv_empty_content),
                 stringResource(R.string.tv_action_refresh), model::refresh, gridFocus,
                 Modifier.weight(1f), requestInitialFocus = false)

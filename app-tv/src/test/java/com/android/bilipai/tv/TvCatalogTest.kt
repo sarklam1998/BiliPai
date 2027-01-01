@@ -42,4 +42,28 @@ class TvCatalogTest {
         assertEquals(TvScreen.Region, homeFeed(tab.catalog.homeTab))
         assertEquals(state.route.key, tab.route.key)
     }
+
+    @Test fun switchingRegionsRestoresIndependentPositionsAndLimitsStoredLists() {
+        val cache = mutableMapOf<String, TvCatalogState>()
+        var current = TvCatalogState(firstVisibleIndex = 14)
+        fun select(tab: Int) {
+            current = switchHomeCatalog(cache, current, tab, 4)
+        }
+        select(TV_POPULAR)
+        current = current.copy(popularFilter = "weekly")
+        select(4)
+        current = current.copy(firstVisibleIndex = 36, focusedId = "BV123", loading = true)
+        select(211)
+        select(17)
+        select(4)
+        assertEquals(36, current.firstVisibleIndex)
+        assertEquals("BV123", current.focusedId)
+        assertFalse(current.loading)
+        for (id in 20..35) select(id)
+        assertEquals(5, cache.size)
+        select(TV_POPULAR)
+        assertEquals("weekly", current.popularFilter)
+        select(TV_RECOMMENDED)
+        assertEquals(14, current.firstVisibleIndex)
+    }
 }

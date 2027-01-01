@@ -1,6 +1,12 @@
 package com.android.bilipai.tv.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import com.android.bilipai.tv.ui.LocalTvReduceMotion
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayCircleOutline
@@ -36,6 +42,7 @@ internal fun TvVideoCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     showCoverProgress: Boolean = false,
+    compact: Boolean = false,
     supportingContent: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -45,7 +52,9 @@ internal fun TvVideoCard(
     val progress = if (showCoverProgress) resolveVideoDisplayProgressState(
         serverProgressSec = video.progress, durationSec = video.duration, viewAt = video.view_at,
     ) else null
-    TvAppCard(onClick = onClick, modifier = modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    TvAppCard(onClick = onClick, modifier = modifier, interactionSource = interaction) {
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
             AsyncImage(model = FormatUtils.fixImageUrl(video.pic), contentDescription = null,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -76,13 +85,18 @@ internal fun TvVideoCard(
                 }
             }
         }
-        Column(Modifier.padding(horizontal = TvUiTokens.cardPadding, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val lines = if (compact) 1 else 2
+        val scrollTitle = compact && focused && !LocalTvReduceMotion.current
+        Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 7.dp else TvUiTokens.cardPadding,
+            vertical = if (compact) 4.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(video.title, color = colors.onSurface,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                modifier = if (scrollTitle) Modifier.basicMarquee(iterations = 1, initialDelayMillis = 800) else Modifier,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = if (compact) 14.sp else 15.sp,
+                    lineHeight = if (compact) 18.sp else 20.sp, fontWeight = FontWeight.SemiBold),
+                minLines = lines, maxLines = lines, overflow = TextOverflow.Ellipsis)
             Text(video.owner.name.ifBlank { stringResource(R.string.tv_unknown_creator) },
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp), color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (compact) 12.sp else 13.sp,
+                    lineHeight = if (compact) 16.sp else 17.sp), color = colors.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         supportingContent?.invoke()

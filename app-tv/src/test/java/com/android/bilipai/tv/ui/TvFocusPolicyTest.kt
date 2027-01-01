@@ -45,7 +45,16 @@ class TvFocusPolicyTest {
         }
     }
 
-    @Test fun homeFitsFiveColumnsAt960DpAndScalesWithText() {
+    @Test fun compactHomeUsesTheRailAndKeepsTheDensityControl() {
+        fun home(width: Float, density: Float = 1f, font: Float = 1f) =
+            tvGridColumns(width - 76f - 20f, 10f, font, density, home = true)
+        assertEquals(6, home(960f))
+        assertEquals(7, home(1280f))
+        assertEquals(4, home(960f, font = 1.4f))
+        assertEquals(listOf(4, 5, 6, 7, 8), listOf(1.3f, 1.15f, 1f, .85f, .7f).map { home(960f, it) })
+    }
+
+    @Test fun regularGridsRetainLargerCardsForSupportingContent() {
         assertEquals(5, tvGridColumns(960f - 76f - 28f, 14f, 1f, 1f))
         assertEquals(6, tvGridColumns(1280f - 76f - 28f, 14f, 1f, 1f))
         assertEquals(2, tvGridColumns(460f, 14f, 1f, 1f))
