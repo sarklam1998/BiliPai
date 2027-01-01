@@ -12,7 +12,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlaybackException
@@ -22,6 +21,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.exoplayer.dash.DefaultDashChunkSource
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
@@ -76,7 +76,7 @@ class SharedPlaybackSession(
     context: Context,
     private val preferHardware: Boolean = true,
     private val preferredVideoCodec: String = "avc1",
-    private val mediaFactory: DataSource.Factory? = null,
+    private val mediaFactory: ((List<List<String>>) -> DataSource.Factory)? = null,
     loadControl: androidx.media3.exoplayer.LoadControl? = null,
     private val loadPlayback: suspend (SharedPlaybackRequest, Boolean) -> Result<LoadedPlayback> =
         { request, _ -> SharedPlaybackRepository.load(request) },
@@ -294,7 +294,7 @@ class SharedPlaybackSession(
     private data class PreparedSource(val source: androidx.media3.exoplayer.source.MediaSource, val quality: Int, val audioId: Int = -1)
 
     private fun createMediaSource(data: PlayUrlData, tracks: PlaybackTracks): PreparedSource {
-        val upstream = mediaFactory ?: PlaybackHttpDataSourceFactory.create(
+        fun upstream(groups: List<List<String>>) = mediaFactory?.invoke(groups) ?: PlaybackHttpDataSourceFactory.create(
             headers = mapOf("Referer" to "https://www.bilibili.com/", "User-Agent" to "Mozilla/5.0"),
         )
         val dash = data.dash
@@ -308,31 +308,16 @@ class SharedPlaybackSession(
             baseUrl = sourceUrl(audioUrls, cdnIndex), backupUrl = audioUrls,
         )
         if (video != null) {
+            val upstream = upstream(listOf(videoUrls, audioUrls))
             if (!video.segmentBase?.initialization.isNullOrBlank() && !video.segmentBase?.indexRange.isNullOrBlank()
                 && (audio == null || !audio.segmentBase?.initialization.isNullOrBlank() && !audio.segmentBase?.indexRange.isNullOrBlank())) {
                 val manifest = buildLocalDashManifest(data.timelength, (requireNotNull(dash).minBufferTime * 1000).toLong(),
                     listOf(video), listOfNotNull(audio)).toByteArray()
                 val manifestUri = android.net.Uri.parse("memory://bilipai/manifest.mpd")
                 val manifestFactory = DataSource.Factory { ByteArrayDataSource(manifest) }
-                val sourceFactory = DataSource.Factory {
-                    val remote = upstream.createDataSource()
-                    val local = manifestFactory.createDataSource()
-                    object : DataSource {
-                        private var selected: DataSource = remote
-                        override fun addTransferListener(listener: androidx.media3.datasource.TransferListener) {
-                            remote.addTransferListener(listener); local.addTransferListener(listener)
-                        }
-                        override fun open(dataSpec: DataSpec): Long {
-                            selected = if (dataSpec.uri == manifestUri) local else remote
-                            return selected.open(dataSpec)
-                        }
-                        override fun read(buffer: ByteArray, offset: Int, length: Int) = selected.read(buffer, offset, length)
-                        override fun getUri() = selected.uri
-                        override fun getResponseHeaders() = selected.responseHeaders
-                        override fun close() = selected.close()
-                    }
-                }
-                return PreparedSource(DashMediaSource.Factory(sourceFactory).setLoadErrorHandlingPolicy(boundedLoadPolicy).createMediaSource(MediaItem.Builder()
+                // Keep the local manifest separate from the CDN's byte-range data sources.
+                return PreparedSource(DashMediaSource.Factory(DefaultDashChunkSource.Factory(upstream), manifestFactory)
+                    .setLoadErrorHandlingPolicy(boundedLoadPolicy).createMediaSource(MediaItem.Builder()
                     .setUri(manifestUri).setMimeType(MimeTypes.APPLICATION_MPD).build()), video.id, audio?.id ?: -1)
             }
             val factory = ProgressiveMediaSource.Factory(upstream).setLoadErrorHandlingPolicy(boundedLoadPolicy)
@@ -346,7 +331,7 @@ class SharedPlaybackSession(
         val segmentUrls = segments.map { orderedPlaybackUrls(it.getValidUrl(), it.url, it.backupUrl) }
         check(segmentUrls.all { it.isNotEmpty() }) { appContext.getString(com.android.purebilibili.player.core.R.string.core_player_no_compatible_stream) }
         alternatives = segmentUrls.maxOf { it.size - 1 }
-        val factory = ProgressiveMediaSource.Factory(upstream).setLoadErrorHandlingPolicy(boundedLoadPolicy)
+        val factory = ProgressiveMediaSource.Factory(upstream(segmentUrls)).setLoadErrorHandlingPolicy(boundedLoadPolicy)
         val sources = segmentUrls.map { factory.createMediaSource(MediaItem.fromUri(sourceUrl(it, cdnIndex))) }
         return PreparedSource(if (sources.size == 1) sources.first() else ConcatenatingMediaSource(*sources.toTypedArray()), data.quality)
     }
@@ -389,6 +374,17 @@ class SharedPlaybackSession(
         // the caller did not cancel the recovery coroutine during its backoff.
         if (closed || ticket != generation || mutableState.value.failure?.episode != failure.episode) return
         load(request.copy(startPositionMs = position), desiredPlaying, recovering = true)
+    }
+
+    /** Use the same bounded retry counters for a stalled loader as for an explicit I/O error. */
+    fun onBufferTimeout() {
+        if (closed || mutableState.value.status != PlaybackStatus.Ready ||
+            !player.playWhenReady || player.playbackState != Player.STATE_BUFFERING) return
+        preservedSpeed = player.playbackParameters.speed
+        desiredPlaying = true
+        fail(java.net.SocketTimeoutException(), PlaybackFailureReason.Network,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)
+        player.stop()
     }
 
     fun togglePlayPause() {

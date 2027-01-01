@@ -6,35 +6,35 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class TvBufferPolicyTest {
-    @Test fun `normal and low memory TVs share wifi start thresholds`() {
-        val normal = TvBufferPolicy(false, false)
-        val low = TvBufferPolicy(true, false)
-        for (p in listOf(normal, low)) {
-            assertEquals(700, p.startMs)
-            assertEquals(1400, p.restartMs)
-            assertEquals(10_000, p.minMs)
-            assertEquals(6_000_000L, p.earlyLimitUs(1f))
-            assertEquals(12_000_000L, p.earlyLimitUs(2f))
-        }
-        assertEquals(35_000, normal.maxMs)
-        assertEquals(25_000, low.maxMs)
-        assertEquals(28 * 1024 * 1024, normal.bytes)
-        assertEquals(16 * 1024 * 1024, low.bytes)
-        assertEquals(15_000, normal.backMs)
-        assertEquals(5_000, low.backMs)
-    }
-
-    @Test fun `cellular profile respects rebuffer budget at all supported speeds`() {
-        val p = TvBufferPolicy(false, true)
-        assertEquals(1000, p.startMs)
-        assertEquals(2200, p.restartMs)
-        assertEquals(4_000_000L, p.earlyLimitUs(Float.NaN))
-        for (speed in TvPlaybackOptions.speeds) {
-            assertTrue(p.earlyLimitUs(speed) >= p.restartMs * speed * 1000 + 250_000)
+    @Test fun `reserve stays ahead of the restart threshold without large back buffers`() {
+        for (low in listOf(false, true)) for (mobile in listOf(false, true)) {
+            val policy = TvBufferPolicy(low, mobile)
+            assertTrue(policy.startMs in 1000 until policy.restartMs)
+            assertTrue(policy.restartMs * 2 < policy.minMs)
+            assertTrue(policy.minMs < policy.maxMs)
+            assertTrue(policy.backMs <= 3000)
+            if (low) {
+                assertEquals(0, policy.backMs)
+                assertEquals(16 * 1024 * 1024, policy.bytes)
+            }
         }
     }
 
-    @Test fun `prefetch and playback use clean distinct CDN hosts first`() {
+    @Test fun `stagnant loading times out but progress pause or seeking resets the clock`() {
+        val watch = TvBufferWatch()
+        assertFalse(watch.stalled(0, true, 1200, 1200))
+        assertFalse(watch.stalled(9000, true, 1200, 1800))
+        assertFalse(watch.stalled(12000, true, 1200, 1800))
+        assertTrue(watch.stalled(19000, true, 1200, 1800))
+        assertFalse(watch.stalled(20000, false, 1200, 1800))
+        assertFalse(watch.stalled(40000, true, 1200, 1800))
+        assertFalse(watch.stalled(55000, true, 8000, 8000))
+        assertFalse(watch.stalled(64000, true, 8000, 8200))
+        assertFalse(watch.stalled(73000, true, 8000, 8350))
+        assertTrue(watch.stalled(75000, true, 8000, 8550))
+    }
+
+    @Test fun `playback use clean distinct CDN hosts first`() {
         val a = "https://one.bilivideo.com/video"
         val b = "https://two.bilivideo.com/video"
         val video = DashVideo(baseUrl = "https://a.mcdn.bilivideo.cn/video",

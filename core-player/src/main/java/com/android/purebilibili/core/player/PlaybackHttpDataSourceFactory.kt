@@ -57,15 +57,15 @@ object PlaybackHttpDataSourceFactory {
     private val mutableHttp3Observed = MutableStateFlow(false)
     val http3Observed = mutableHttp3Observed.asStateFlow()
 
-    fun create(headers: Map<String, String>): DataSource.Factory {
-        val useOnlyOkHttp = headers.keys.any(::isPlaybackCredentialHeader) ||
+    fun create(headers: Map<String, String>, okHttpOverride: okhttp3.OkHttpClient? = null): DataSource.Factory {
+        val useOnlyOkHttp = okHttpOverride != null || headers.keys.any(::isPlaybackCredentialHeader) ||
             shouldEnableTrustAllCertificates(CoreNetworkRuntime.config.debug)
         val cronetHeaders by lazy { HttpDataSource.RequestProperties().apply { set(headers) } }
         fun createOkHttpTransport(host: String?): PlaybackTransport {
             val proxySettings = NetworkProxyStore.getSync()
             val proxyLabel = if (shouldUsePlaybackProxy(proxySettings, host)) "APP_PROXY" else "DIRECT"
             val trace = PlaybackTransportTrace(proxy = proxyLabel)
-            val client = NetworkModule.playbackOkHttpClient
+            val client = okHttpOverride ?: NetworkModule.playbackOkHttpClient
             val factory = OkHttpDataSource.Factory(Call.Factory { request ->
                 client.newCall(request.newBuilder().tag(PlaybackTransportTrace::class.java, trace).build())
             }).setDefaultRequestProperties(headers)

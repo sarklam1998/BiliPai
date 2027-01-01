@@ -11,7 +11,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.geometry.Size
 import com.android.bilipai.tv.TvPlaybackOptions
-import com.android.bilipai.tv.TvMediaCache
+import com.android.bilipai.tv.tvMediaTransport
+import com.android.bilipai.tv.TvBufferWatch
+import kotlinx.coroutines.launch
 import com.android.bilipai.tv.TvStartupTiming
 import com.android.bilipai.tv.tvLoadControl
 import androidx.compose.foundation.background
@@ -99,7 +101,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     val timing = remember { if (privacyMode) null else TvStartupTiming(enteredMs, android.os.SystemClock::elapsedRealtime) }
     val session = remember {
         SharedPlaybackSession(context, preferredVideoCodec = playback.codec.ifEmpty { "avc1" },
-            mediaFactory = TvMediaCache.factory(context, privacyMode),
+            mediaFactory = ::tvMediaTransport,
             loadControl = tvLoadControl(context),
             loadPlayback = { request, refresh ->
                 timing?.requestStarted()
@@ -177,11 +179,24 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     LaunchedEffect(subtitles.cid, subtitles.selected?.trackKey, subtitleRetry) { subtitleHolder.loadCues() }
     LaunchedEffect(session, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val watch = TvBufferWatch()
+            launch {
+                while (isActive) {
+                    delay(30_000)
+                    if (!privacyMode) session.reportProgress()
+                }
+            }
             var ticks = 0
             while (isActive) {
                 session.tick()
                 if (++ticks % 10 == 0) session.persistPosition()
-                if (ticks % 60 == 0) session.reportProgress()
+                val snapshot = session.state.value
+                val waiting = snapshot.status == PlaybackStatus.Ready && snapshot.buffering && session.player.playWhenReady
+                if (watch.stalled(android.os.SystemClock.elapsedRealtime(), waiting, snapshot.positionMs, snapshot.bufferedPositionMs)) {
+                    if (!privacyMode) android.util.Log.w("BiliPaiTV.Playback",
+                        "buffer timeout, aheadMs=${snapshot.bufferedPositionMs - snapshot.positionMs}, quality=${snapshot.actualQuality}")
+                    session.onBufferTimeout()
+                }
                 delay(500)
             }
         }
