@@ -43,7 +43,7 @@ bash scripts/ci_verify.sh Release
 
 两种构建都会检查 TV 模块边界并运行 TV 单测。Release 输出为 `app-tv/build/outputs/apk/release/app-tv-release-unsigned.apk`。单独构建可执行 `./gradlew --configure-on-demand -PtvArm64Only=true :app-tv:assembleRelease`。
 
-分支与 PR 仅生成调试 APK。发布标签使用 `v*` 或 `tv-v*`，工作流签名后仅上传 TV APK，版本信息嵌入发布说明供更新检查读取。发布前递增 TV 的 versionCode 和 versionName，更新 CHANGELOG.md 第一节。
+分支与 PR 仅生成调试 APK。发布标签使用 `v*` 或 `tv-v*`，工作流签名后仅上传 TV APK，版本信息嵌入发布说明供更新检查读取。APK 的 versionName 含有 beta（不区分大小写）时标记为 GitHub 预发布版。发布前递增 TV 的 versionCode 和 versionName，更新 CHANGELOG.md 第一节。
 
 签名沿用 ABTV 的 PKCS#12 证书。GitHub Actions 需要配置 `RELEASE_KEYSTORE_BASE64`、`RELEASE_STORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`。在本地使用同一证书签名后，设置好 ANDROID_HOME 并运行 `bash scripts/release_smoke_gate.sh 已签名的APK路径` 校验签名、对齐、包名、TV 入口、安装权限、最低 SDK 和 ABI。本地和 CI 都会比对 beta.2 使用的 ABTV 证书公开指纹，签名不一致时阻止发版。
 

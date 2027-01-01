@@ -99,11 +99,18 @@ jobs:
         with:
           name: BiliPai-TV-arm64-v8a
       - name: Publish TV APK
+        shell: bash
         env:
           TV_BUILD: ${{ needs.tv.outputs.build }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          version_name=$(jq -er '.versionName | select(type == "string" and length > 0)' <<< "$TV_BUILD")
+          flags=()
+          if [[ "${version_name,,}" == *beta* ]]; then
+            flags+=(--prerelease)
+          fi
           awk '/^## / && ++section == 2 {exit} section == 1' CHANGELOG.md > "$RUNNER_TEMP/notes"
           printf '\n<!-- tv-build %s -->\n' "$TV_BUILD" >> "$RUNNER_TEMP/notes"
-          gh release create "$GITHUB_REF_NAME" BiliPai-TV-arm64-v8a.apk --verify-tag \
+          gh release create "$GITHUB_REF_NAME" BiliPai-TV-arm64-v8a.apk --verify-tag "${flags[@]}" \
             --title "BiliPai TV $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes"
