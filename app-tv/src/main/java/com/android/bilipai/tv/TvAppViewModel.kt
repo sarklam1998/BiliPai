@@ -72,10 +72,11 @@ data class TvRoute(
 
 internal const val TV_RECOMMENDED = 0
 internal const val TV_POPULAR = -1
+internal const val TV_CONTINUE = -2
 
 // A positive tab is a region id. Never push a screen for a home tab.
 internal fun homeFeed(tab: Int) = when (tab) {
-    TV_RECOMMENDED -> TvScreen.Home
+    TV_RECOMMENDED, TV_CONTINUE -> TvScreen.Home
     TV_POPULAR -> TvScreen.Popular
     else -> TvScreen.Region
 }
@@ -94,6 +95,9 @@ data class TvCatalogState(
     val historyFilter: String = "all", val favoriteOrder: String = "mtime",
     // 热门子分类（popular/ranking/weekly/precious，与移动端 PopularSubCategory 同语义）；分区 tid
     val popularFilter: String = "popular", val regionTid: Int = 4,
+    val weeklyNumber: Int? = null,
+    val periods: List<com.android.purebilibili.data.model.response.PopularSeriesPeriod> = emptyList(),
+    val spaceOrder: String = "pubdate", val oldestFirst: Boolean = false,
 )
 
 internal val TvScreen.isCatalog: Boolean
@@ -552,15 +556,15 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         val page = state.value
         if (page.route.key != routeKey) return
         val catalog = page.catalog
+        val items = if (catalog.homeTab == TV_CONTINUE) page.continuing else catalog.items
         val index = if (id.startsWith("up:")) catalog.users.indexOfFirst { "up:${it.mid}" == id }
             else if (id.startsWith("folder:")) catalog.folders.indexOfFirst { "folder:${it.id}" == id }
-            else catalog.items.indexOfFirst { it.tvId() == id }
+            else items.indexOfFirst { it.tvId() == id }
         mutableState.update { it.copy(catalog = catalog.copy(focusedId = id, focusedIndex = index.coerceAtLeast(0)), resumeAction = null) }
         focusWarmup?.cancel()
         focusedVideo = null
         if (page.privacyMode || catalog.managing) return
-        val video = if (id.startsWith("continue:")) page.continuing.firstOrNull { "continue:${it.tvId()}" == id }
-            else catalog.items.getOrNull(index)?.takeIf { it.tvId() == id }
+        val video = items.getOrNull(index)?.takeIf { it.tvId() == id }
         if (video == null || !video.bvid.startsWith("BV", true)) return
         val target = page.videoRoute(video)
         focusedVideo = video.bvid
@@ -647,6 +651,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     private fun loadCatalog(reset: Boolean = false) {
         val route = mutableState.value.route
         if (!route.screen.isCatalog) return
+        if (route.screen == TvScreen.Home && state.value.catalog.homeTab == TV_CONTINUE) return
         if (route.screen in setOf(TvScreen.Following, TvScreen.Followings, TvScreen.History, TvScreen.Folders, TvScreen.Favorites, TvScreen.WatchLater)
             && TokenManager.sessDataCache.isNullOrBlank()) {
             mutableState.update { it.copy(catalog = it.catalog.copy(error = str(R.string.tv_error_qr_login_required), loading = false, hasMore = false)) }
@@ -665,6 +670,8 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 var folders = emptyList<FavFolder>()
                 var users = if (reset) emptyList() else previous.users
                 var space = previous.space
+                var periods = previous.periods
+                var weekly = previous.weeklyNumber
                 var offset = if (reset) "" else previous.offset
                 val feed = if (route.screen == TvScreen.Home) homeFeed(previous.homeTab) else route.screen
                 val items = when (feed) {
@@ -679,14 +686,19 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                     }
                     TvScreen.Space -> {
                         if (page == 1) space = UserContentRepository.space(route.mid).getOrThrow()
-                        UserContentRepository.videos(route.mid, page).getOrThrow().let {
+                        UserContentRepository.videos(route.mid, page, order = previous.spaceOrder).getOrThrow().let {
                             hasMore = it.page.pn * it.page.ps < it.page.count
                             it.list.vlist.map { video -> video.asVideoItem(route.mid) }
                         }
                     }
                     TvScreen.Popular -> when (previous.popularFilter) {
                         "ranking" -> VideoCatalogRepository.getRankingVideos().getOrThrow().also { hasMore = false }
-                        "weekly" -> VideoCatalogRepository.getWeeklyMustWatchVideos().getOrThrow().also { hasMore = false }
+                        "weekly" -> {
+                            periods = VideoCatalogRepository.getWeeklyPeriods().getOrThrow()
+                            weekly = weekly?.takeIf { id -> periods.any { it.number == id } } ?: periods.firstOrNull()?.number
+                            hasMore = false
+                            VideoCatalogRepository.getWeeklyMustWatchVideos(weekly).getOrThrow()
+                        }
                         "precious" -> VideoCatalogRepository.getPreciousVideos().getOrThrow().also { hasMore = false }
                         else -> VideoCatalogRepository.getPopularVideos(page).getOrThrow()
                             .also { hasMore = it.size >= 30 }
@@ -734,7 +746,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                         keyword = previous.keyword.takeIf { it.isNotBlank() }, order = previous.favoriteOrder).getOrThrow().let {
                         hasMore = it.has_more; it.medias.orEmpty().filter { item -> item.type == 2 }.map { item -> item.toVideoItem() }
                     }
-                    TvScreen.WatchLater -> WatchLaterRepository.getPage(page, viewed = previous.viewed, keyword = previous.keyword, ascending = false).getOrThrow().let {
+                    TvScreen.WatchLater -> WatchLaterRepository.getPage(page, viewed = previous.viewed, keyword = previous.keyword, ascending = previous.oldestFirst).getOrThrow().let {
                         hasMore = it.hasMore; it.items
                     }
                     else -> emptyList()
@@ -748,6 +760,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 if (feed == TvScreen.Home) hasMore = merged.size > base.size
                 mutableState.update { current -> current.copy(catalog = current.catalog.copy(
                     items = merged,
+                    periods = periods, weeklyNumber = weekly,
                     folders = folders, users = users, space = space, offset = offset, loading = false, error = null, page = page,
                     hasMore = hasMore, historyCursor = cursor,
                     focusedId = if (reset) null else current.catalog.focusedId,
@@ -1265,11 +1278,38 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         loadCatalog(reset = true)
     }
 
+    fun selectPeriod(number: Int) {
+        val catalog = state.value.catalog
+        if (catalog.popularFilter != "weekly" || catalog.periods.none { it.number == number }) return
+        mutableState.update { it.copy(catalog = catalog.copy(weeklyNumber = number, items = emptyList())) }
+        loadCatalog(reset = true)
+    }
+
+    fun selectSpaceOrder(order: String) {
+        if (state.value.route.screen != TvScreen.Space || order !in listOf("pubdate", "click", "stow")) return
+        mutableState.update { it.copy(catalog = it.catalog.copy(spaceOrder = order, items = emptyList())) }
+        loadCatalog(reset = true)
+    }
+
+    fun switchWatchOrder() {
+        if (state.value.route.screen != TvScreen.WatchLater) return
+        mutableState.update { it.copy(catalog = it.catalog.copy(oldestFirst = !it.catalog.oldestFirst, items = emptyList())) }
+        loadCatalog(reset = true)
+    }
+
     fun selectHomeTab(tab: Int) {
         focusWarmup?.cancel()
+        if (state.value.route.screen != TvScreen.Home) {
+            // Restore the requested feed before loading so a switch never requests the wrong tab.
+            val key = TvRoute().key
+            val saved = catalogs[key] ?: TvCatalogState(regionTid = state.value.regions.first())
+            if (saved.homeTab != tab) catalogs[key] = switchHomeCatalog(catalogs, saved, tab, state.value.regions.first())
+            navigate(TvRoute(), root = true)
+            if (tab == TV_CONTINUE) refreshContinueWatching()
+            return
+        }
         val current = state.value
-        if (current.route.screen != TvScreen.Home) return
-        if (tab != TV_RECOMMENDED && tab != TV_POPULAR && tab !in current.regions) return
+        if (tab !in listOf(TV_RECOMMENDED, TV_POPULAR, TV_CONTINUE) && tab !in current.regions) return
         if (tab == current.catalog.homeTab) {
             refresh()
             return
@@ -1278,7 +1318,8 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         revision++
         val next = switchHomeCatalog(catalogs, current.catalog, tab, current.regions.first())
         mutableState.update { it.copy(catalog = next) }
-        if (next.page == 0) loadCatalog()
+        if (tab == TV_CONTINUE) refreshContinueWatching()
+        else if (next.page == 0) loadCatalog()
     }
 
     /** 收藏夹内排序（mtime/view/pubtime），变更后重置分页。 */

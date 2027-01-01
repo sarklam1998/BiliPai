@@ -76,4 +76,11 @@
     <string name="tv_seek_forward">Skip forward</string>
     <string name="tv_seek_back">Skip back</string>
     <string name="tv_seek_seconds">%1$d s</string>
+    <string name="tv_nav_regions">Categories</string>
+    <string name="tv_weekly_number">Issue %1$d</string>
+    <string name="tv_space_new">Newest</string>
+    <string name="tv_space_views">Most viewed</string>
+    <string name="tv_space_favorites">Most saved</string>
+    <string name="tv_ascending">Oldest first</string>
+    <string name="tv_descending">Newest first</string>
 </resources>

@@ -50,7 +50,7 @@ internal fun TvSkeletonCard(modifier: Modifier = Modifier) {
     val shape = TvUiTokens.shape(ContainerLevel.Card)
     val blockColor = MaterialTheme.colorScheme.surfaceVariant
     Column(modifier, verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.ExtraSmall)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).graphicsLayer { this.alpha = alpha }
+        Box(Modifier.fillMaxWidth().aspectRatio(1.6f).graphicsLayer { this.alpha = alpha }
             .background(blockColor, shape))
         Box(Modifier.fillMaxWidth(0.92f).height(14.dp).graphicsLayer { this.alpha = alpha }
             .background(blockColor, shape))
@@ -66,14 +66,14 @@ internal fun TvSkeletonCard(modifier: Modifier = Modifier) {
 internal fun TvSkeletonGrid(modifier: Modifier = Modifier, densityScale: Float = 1f, home: Boolean = false) {
     BoxWithConstraints(modifier) {
         val gap = if (home) TvUiTokens.homeGridGap else TvUiTokens.cardGap
-        val padding = if (home) TvUiTokens.homeGridGap else TvUiTokens.gridPadding
+        val padding = if (home) 16.dp else TvUiTokens.gridPadding
         val availableWidth = (maxWidth - padding * 2).value
         val columns = tvGridColumns(availableWidth, gap.value, LocalDensity.current.fontScale, densityScale, home)
         Column(
             Modifier.fillMaxWidth().padding(padding),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
-            repeat(if (home && densityScale <= 1f) 3 else 2) {
+            repeat(if (densityScale < 1f) 3 else 2) {
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     repeat(columns) {
                         TvSkeletonCard(Modifier.weight(1f))

@@ -76,4 +76,11 @@
     <string name="tv_seek_forward">快进时长</string>
     <string name="tv_seek_back">快退时长</string>
     <string name="tv_seek_seconds">%1$d 秒</string>
+    <string name="tv_nav_regions">分区</string>
+    <string name="tv_weekly_number">第 %1$d 期</string>
+    <string name="tv_space_new">最新发布</string>
+    <string name="tv_space_views">最多播放</string>
+    <string name="tv_space_favorites">最多收藏</string>
+    <string name="tv_ascending">最早添加</string>
+    <string name="tv_descending">最近添加</string>
 </resources>

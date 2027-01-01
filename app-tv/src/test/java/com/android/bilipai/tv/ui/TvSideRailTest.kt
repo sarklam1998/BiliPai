@@ -6,12 +6,14 @@ import org.junit.jupiter.api.Test
 
 class TvSideRailTest {
     @Test fun personalSectionsShareExactlyOneRemoteFocusAnchor() {
-        assertEquals(listOf(TvScreen.History, TvScreen.Folders, TvScreen.WatchLater), libraryTabs.map { it.first })
-        for (screen in libraryTabs.map { it.first } + TvScreen.Favorites) {
-            assertEquals(TvScreen.History, railSection(screen))
+        assertEquals(listOf(TvScreen.Following, TvScreen.History, TvScreen.Folders, TvScreen.WatchLater), homeSections.map { it.first })
+        for (screen in homeSections.map { it.first } + TvScreen.Favorites) {
+            assertEquals(TvScreen.Home, railSection(screen))
             assertEquals(1, railMenu.count { it.first == railSection(screen) })
         }
-        assertEquals(6, railMenu.size)
-        assertEquals(6, railMenu.map { it.first }.distinct().size)
+        assertEquals(TvScreen.Login, railMenu.first().first)
+        assertEquals(TvScreen.Settings, railMenu.last().first)
+        assertEquals(5, railMenu.size)
+        assertEquals(5, railMenu.map { it.first }.distinct().size)
     }
 }

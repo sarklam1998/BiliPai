@@ -7,8 +7,19 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImage
+import com.android.purebilibili.core.util.FormatUtils
+import com.android.bilipai.tv.ui.components.TvAppCard
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -26,7 +37,6 @@ import androidx.tv.material3.Text
 import androidx.tv.material3.MaterialTheme
 import com.android.bilipai.tv.TvCatalogState
 import com.android.bilipai.tv.ui.components.TvAppButton
-import com.android.bilipai.tv.ui.components.TvFilterChip
 import com.android.bilipai.tv.ui.components.TvNavigationItem
 import com.android.purebilibili.core.ui.ContainerLevel
 import com.android.purebilibili.core.theme.DarkSurfaceElevated
@@ -39,14 +49,14 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun TvListToolbar(catalog: TvCatalogState, onFilter: (String, Int) -> Unit, onManage: () -> Unit,
-    onClear: () -> Unit, history: Boolean, watchLater: Boolean, favorites: Boolean = false,
+    switchOrder: () -> Unit, onClear: () -> Unit, history: Boolean, watchLater: Boolean, favorites: Boolean = false,
     historyFilter: String = "all", onHistoryFilter: (String) -> Unit = {},
     favoriteOrder: String = "mtime", onFavoriteOrder: (String) -> Unit = {}) {
     val interactive = LocalTvInteractive.current
     var query by remember(catalog.keyword) { mutableStateOf(catalog.keyword) }
     var orderDialog by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().tvPanel(TvUiTokens.shape(ContainerLevel.Card))
+        Modifier.fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -69,14 +79,15 @@ internal fun TvListToolbar(catalog: TvCatalogState, onFilter: (String, Int) -> U
                 TvAppButton({ onFilter(query, catalog.viewed) }) { Text(stringResource(R.string.tv_screen_search)) }
                 if (catalog.keyword.isNotEmpty()) TvAppButton({ onFilter("", catalog.viewed) }) { Text(stringResource(R.string.tv_action_clear_search)) }
             }
-            // 历史类型筛选：与移动端 HistoryContentFilter 同值同语义；官方 FilterChip 选中语义。
+            // 历史类型筛选：与移动端 HistoryContentFilter 同值同语义。
             if (history) listOf("all" to stringResource(R.string.tv_filter_all), "video" to stringResource(R.string.tv_filter_video), "pgc" to stringResource(R.string.tv_filter_pgc), "live" to stringResource(R.string.tv_filter_live), "article" to stringResource(R.string.tv_filter_article))
                 .forEach { (value, label) ->
-                    TvFilterChip(catalog.historyFilter == value, { onHistoryFilter(value) }) { Text(label) }
+                    TvTextTab(label, catalog.historyFilter == value) { onHistoryFilter(value) }
                 }
             if (watchLater) listOf(0 to stringResource(R.string.tv_filter_all), 2 to stringResource(R.string.tv_watch_later_unwatched), 1 to stringResource(R.string.tv_watch_later_watched)).forEach { (value, label) ->
-                TvFilterChip(catalog.viewed == value, { onFilter(query, value) }) { Text(label) }
+                TvTextTab(label, catalog.viewed == value) { onFilter(query, value) }
             }
+            if (watchLater) TvTextTab(stringResource(if (catalog.oldestFirst) R.string.tv_ascending else R.string.tv_descending), false, onClick = switchOrder)
             if (favorites) TvAppButton({ orderDialog = true }) {
                 Text(stringResource(R.string.tv_sort_label_format, stringResource(when (favoriteOrder) {
                     "view" -> R.string.tv_fav_order_view; "pubtime" -> R.string.tv_fav_order_pubtime; else -> R.string.tv_fav_order_mtime
@@ -97,18 +108,34 @@ internal fun TvFollowingList(catalog: TvCatalogState, requester: FocusRequester,
     onOpen: (FollowingUser) -> Unit, onFocused: (String) -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
     val interactive = LocalTvInteractive.current
     val entry = resolveTvFocusIndex(catalog.users.map { "up:${it.mid}" }, catalog.focusedId, catalog.focusedIndex) ?: 0
-    val scroll = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = entry)
+    val scroll = rememberLazyGridState(initialFirstVisibleItemIndex = entry)
     LaunchedEffect(requester, interactive) { if (interactive) requester.requestFocus() }
-    LazyColumn(modifier, state = scroll, verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(8.dp)) {
-        itemsIndexed(catalog.users, key = { _, user -> user.mid }, contentType = { _, _ -> "tv_creator" }) { index, user ->
-            TvAppButton({ onOpen(user) }, Modifier.fillMaxWidth()
-                .then(if (index == entry) Modifier.focusRequester(requester) else Modifier)
-                .focusProperties { left = navigationFocus }
-                .onFocusChanged { if (it.isFocused) onFocused("up:${user.mid}") }) {
-                Text(user.uname + user.sign.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), maxLines = 2)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = (maxWidth.value / 248f).toInt().coerceIn(1, 3)
+        LazyVerticalGrid(GridCells.Fixed(columns), state = scroll, contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            itemsIndexed(catalog.users, key = { _, user -> user.mid }) { index, user ->
+                TvAppCard({ onOpen(user) }, Modifier.fillMaxWidth()
+                    .then(if (index == entry) Modifier.focusRequester(requester) else Modifier)
+                    .focusProperties { if (index % columns == 0) left = navigationFocus }
+                    .onFocusChanged { if (it.isFocused) onFocused("up:${user.mid}") }) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 100.dp).padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(FormatUtils.fixImageUrl(user.face), null, Modifier.size(52.dp).clip(CircleShape),
+                            contentScale = ContentScale.Crop)
+                        Column(Modifier.weight(1f)) {
+                            Text(user.uname, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(user.sign, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            if (catalog.hasMore) item(span = { GridItemSpan(maxLineSpan) }) {
+                TvAppButton(onMore, isLoading = catalog.loading) {
+                    Text(stringResource(if (catalog.searchUsers) R.string.tv_action_load_next_page else R.string.tv_action_load_more_following))
+                }
             }
         }
-        if (catalog.hasMore) item { TvAppButton(onMore, isLoading = catalog.loading) { Text(stringResource(if (catalog.searchUsers) R.string.tv_action_load_next_page else R.string.tv_action_load_more_following)) } }
     }
 }
 

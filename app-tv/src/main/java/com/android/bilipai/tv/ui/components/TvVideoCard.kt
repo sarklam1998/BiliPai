@@ -14,6 +14,9 @@ import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -54,11 +57,11 @@ internal fun TvVideoCard(
     ) else null
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    TvAppCard(onClick = onClick, modifier = modifier, interactionSource = interaction) {
-        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+    TvAppCard(onClick = onClick, modifier = modifier, video = true, interactionSource = interaction) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 3.dp, end = 3.dp, top = 3.dp).aspectRatio(1.6f).clip(RoundedCornerShape(12.dp))) {
             AsyncImage(model = FormatUtils.fixImageUrl(video.pic), contentDescription = null,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            val showDanmaku = maxWidth >= 232.dp
+            val showDanmaku = maxWidth >= 188.dp
             val statStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.84f))))
@@ -67,12 +70,12 @@ internal fun TvVideoCard(
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (stats.primaryStatText.isNotBlank()) {
-                        Icon(Icons.Outlined.PlayCircleOutline, null, Modifier.size(17.dp), tint = Color.White)
+                        Icon(Icons.Outlined.PlayCircleOutline, null, Modifier.size(14.dp), tint = Color.White)
                         Text(stats.primaryStatText, color = Color.White, style = statStyle, maxLines = 1)
                     }
                     if (showDanmaku) stats.secondaryStatText?.takeIf(String::isNotBlank)?.let {
                         Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Outlined.Subtitles, null, Modifier.size(17.dp), tint = Color.White)
+                        Icon(Icons.Outlined.Subtitles, null, Modifier.size(14.dp), tint = Color.White)
                         Text(it, color = Color.White, style = statStyle, maxLines = 1)
                     }
                 }
@@ -87,17 +90,26 @@ internal fun TvVideoCard(
         }
         val lines = if (compact) 1 else 2
         val scrollTitle = compact && focused && !LocalTvReduceMotion.current
-        Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 7.dp else TvUiTokens.cardPadding,
-            vertical = if (compact) 4.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(video.title, color = colors.onSurface,
                 modifier = if (scrollTitle) Modifier.basicMarquee(iterations = 1, initialDelayMillis = 800) else Modifier,
                 style = MaterialTheme.typography.titleMedium.copy(fontSize = if (compact) 14.sp else 15.sp,
                     lineHeight = if (compact) 18.sp else 20.sp, fontWeight = FontWeight.SemiBold),
                 minLines = lines, maxLines = lines, overflow = TextOverflow.Ellipsis)
-            Text(video.owner.name.ifBlank { stringResource(R.string.tv_unknown_creator) },
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (compact) 12.sp else 13.sp,
-                    lineHeight = if (compact) 16.sp else 17.sp), color = colors.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(Icons.Outlined.Person, null, Modifier.size(15.dp), tint = colors.secondary)
+                Text(video.owner.name.ifBlank { stringResource(R.string.tv_unknown_creator) }, Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium, color = colors.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!compact && video.pubdate > 0L) {
+                    val date = remember(video.pubdate) {
+                        java.time.Instant.ofEpochSecond(video.pubdate).atZone(java.time.ZoneId.systemDefault())
+                            .format(java.time.format.DateTimeFormatter.ofPattern("MM-dd"))
+                    }
+                    Text(date, style = MaterialTheme.typography.labelMedium, color = colors.secondary)
+                }
+            }
         }
         supportingContent?.invoke()
     }

@@ -45,26 +45,23 @@ class TvFocusPolicyTest {
         }
     }
 
-    @Test fun compactHomeUsesTheRailAndKeepsTheDensityControl() {
-        fun home(width: Float, density: Float = 1f, font: Float = 1f) =
-            tvGridColumns(width - 76f - 20f, 10f, font, density, home = true)
-        assertEquals(6, home(960f))
-        assertEquals(7, home(1280f))
-        assertEquals(4, home(960f, font = 1.4f))
-        assertEquals(listOf(4, 5, 6, 7, 8), listOf(1.3f, 1.15f, 1f, .85f, .7f).map { home(960f, it) })
+    @Test fun fourColumnLayoutRespectsRailPaddingTextScaleAndDensity() {
+        val available = 960f - 72f - 32f
+        fun home(width: Float = available, density: Float = 1f, font: Float = 1f) =
+            tvGridColumns(width, 13f, font, density, home = true)
+        assertEquals(4, home())
+        assertEquals(4, home(1280f - 72f - 32f))
+        assertEquals(3, home(font = 1.4f))
+        assertEquals(listOf(2, 3, 4, 5, 6), GRID_DENSITY_STEPS.map { home(density = it) })
     }
 
-    @Test fun regularGridsRetainLargerCardsForSupportingContent() {
-        assertEquals(5, tvGridColumns(960f - 76f - 28f, 14f, 1f, 1f))
-        assertEquals(6, tvGridColumns(1280f - 76f - 28f, 14f, 1f, 1f))
-        assertEquals(2, tvGridColumns(460f, 14f, 1f, 1f))
-        assertEquals(3, tvGridColumns(856f, 14f, 1.4f, 1f))
-        assertEquals(1, tvGridColumns(120f, 14f, 1f, 1f))
-    }
-
-    @Test fun eachDensityStepBoundsTheMaximumColumnCount() {
-        val steps = listOf(1.3f, 1.15f, 1f, .85f, .7f)
-        assertEquals(listOf(4, 5, 6, 7, 8), steps.map { tvGridColumns(1940f, 14f, 1f, it) })
+    @Test fun personalAndSearchGridsShareTheSameDefaultAndNarrowFallback() {
+        assertEquals(4, tvGridColumns(848f, 13f, 1f, 1f))
+        assertEquals(4, tvGridColumns(1232f, 24f, 1f, 1f))
+        assertEquals(2, tvGridColumns(460f, 13f, 1f, 1f))
+        assertEquals(3, tvGridColumns(856f, 13f, 1.4f, 1f))
+        assertEquals(1, tvGridColumns(120f, 13f, 1f, 1f))
+        assertEquals(listOf(2, 3, 4, 5, 6), GRID_DENSITY_STEPS.map { tvGridColumns(1940f, 13f, 1f, it) })
     }
 
     @Test fun `detail returns to the same episode or recommendation only while it exists`() {

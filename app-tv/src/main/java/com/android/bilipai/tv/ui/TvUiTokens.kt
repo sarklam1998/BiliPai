@@ -25,22 +25,22 @@ internal val LocalTvInteractive = staticCompositionLocalOf { true }
 
 internal object TvUiTokens {
     val pagePadding = AppSpacingTokens.DoubleExtraLarge
-    val homeGridGap = 10.dp
-    val gridPadding = 14.dp
-    val cardGap = 14.dp
+    val homeGridGap = 13.dp
+    val gridPadding = 20.dp
+    val cardGap = 13.dp
     val cardPadding = 9.dp
-    val minimumButtonHeight = 48.dp
-    val focusBorderWidth = 3.dp
+    val minimumButtonHeight = 36.dp
+    val focusBorderWidth = 2.dp
     val progressTrackHeight = 6.dp
     val focusedProgressTrackHeight = 10.dp
     val progressThumbSize = 20.dp
-    const val focusedCardScale = 1.04f
+    const val focusedCardScale = 1.025f
 
     fun shape(level: ContainerLevel) = RoundedCornerShape(
         (AppShapeTokens.baseCornerDp(level) * AppShapeTokens.MaterialCornerRadiusScale).dp
     )
 
-    val buttonShape = RoundedCornerShape(12.dp)
+    val buttonShape = RoundedCornerShape(50)
 
     val shapes = Shapes(
         extraSmall = RoundedCornerShape(AppShapeTokens.MaterialExtraSmall),
@@ -57,14 +57,14 @@ internal object TvUiTokens {
         headlineLarge = AppTextStyles.headlineLarge,
         headlineMedium = AppTextStyles.headlineMedium.copy(fontSize = 30.sp, lineHeight = 38.sp),
         headlineSmall = AppTextStyles.headlineSmall,
-        titleLarge = AppTextStyles.titleLarge.copy(fontSize = 24.sp, lineHeight = 32.sp),
-        titleMedium = AppTextStyles.titleMedium.copy(fontSize = 18.sp, lineHeight = 26.sp),
-        titleSmall = AppTextStyles.titleSmall.copy(fontSize = 16.sp, lineHeight = 24.sp),
-        bodyLarge = AppTextStyles.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
-        bodyMedium = AppTextStyles.bodyMedium.copy(fontSize = 16.sp, lineHeight = 24.sp),
-        bodySmall = AppTextStyles.bodySmall.copy(fontSize = 16.sp, lineHeight = 24.sp),
-        labelLarge = AppTextStyles.labelLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
-        labelMedium = AppTextStyles.labelMedium.copy(fontSize = 16.sp, lineHeight = 24.sp),
+        titleLarge = AppTextStyles.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp),
+        titleMedium = AppTextStyles.titleMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
+        titleSmall = AppTextStyles.titleSmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
+        bodyLarge = AppTextStyles.bodyLarge.copy(fontSize = 16.sp, lineHeight = 22.sp),
+        bodyMedium = AppTextStyles.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+        bodySmall = AppTextStyles.bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
+        labelLarge = AppTextStyles.labelLarge.copy(fontSize = 16.sp, lineHeight = 22.sp),
+        labelMedium = AppTextStyles.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
         labelSmall = AppTextStyles.labelSmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
     )
 }

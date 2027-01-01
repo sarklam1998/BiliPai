@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -157,7 +158,7 @@ fun TvVideoGrid(
         }
     ) {
         val gap = if (home) TvUiTokens.homeGridGap else TvUiTokens.cardGap
-        val padding = if (home) TvUiTokens.homeGridGap else TvUiTokens.gridPadding
+        val padding = if (home) 16.dp else TvUiTokens.gridPadding
         val availableWidth = (maxWidth - padding * 2).value
         val columns = tvGridColumns(availableWidth, gap.value, LocalDensity.current.fontScale, densityScale, home)
         // 滚动近末行即自动追加下一页（分页不抢焦点；失败后由 ViewModel 阻断自动重试）
@@ -189,7 +190,7 @@ fun TvVideoGrid(
                     .focusProperties { if (index % columns == 0) left = navigationFocus }
                     .onFocusChanged { if (it.isFocused) onFocused(item.tvId()) }
                     .testTag("video:${item.tvId()}"),
-                    compact = home && densityScale <= 1f, supportingContent = cardSupportingContent)
+                    compact = densityScale < 1f, supportingContent = cardSupportingContent)
             }
         }
         if (zoomMode) {

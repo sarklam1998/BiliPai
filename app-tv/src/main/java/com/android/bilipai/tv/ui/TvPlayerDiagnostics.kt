@@ -16,8 +16,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
-import com.android.bilipai.tv.*
-import com.android.purebilibili.core.player.*
+import com.android.bilipai.tv.R
+import com.android.bilipai.tv.TvInsightMode
+import com.android.bilipai.tv.TvLoadStage
+import com.android.bilipai.tv.TvPlaybackOptions
+import com.android.purebilibili.core.player.PlaybackStatus
+import com.android.purebilibili.core.player.SharedPlaybackSession
+import com.android.purebilibili.core.player.SharedPlaybackState
+import com.android.purebilibili.core.player.VideoDecoderDiagnostics
+import com.android.purebilibili.core.player.VideoDecoderKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 

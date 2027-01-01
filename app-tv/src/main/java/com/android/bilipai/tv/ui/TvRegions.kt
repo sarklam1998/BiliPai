@@ -9,6 +9,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
 import com.android.bilipai.tv.TV_RECOMMENDED
 import com.android.bilipai.tv.TV_POPULAR
+import com.android.bilipai.tv.TV_CONTINUE
+import com.android.bilipai.tv.TvScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
@@ -88,45 +90,56 @@ internal fun TvTextTab(
 ) {
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    val color = when {
-        focused -> colors.primary
-        selected -> colors.primary.copy(alpha = .9f)
-        else -> colors.onSurface.copy(alpha = .76f)
+    val fill = when {
+        focused -> colors.onSurface
+        selected -> colors.onSurface.copy(alpha = .7f)
+        else -> Color.Transparent
     }
-    Column(modifier.tvReturnFocus().onFocusChanged { focused = it.isFocused }
-        .selectable(selected = selected, enabled = LocalTvInteractive.current, role = Role.Tab,
+    Box(modifier.tvReturnFocus().onFocusChanged { focused = it.isFocused }
+        .selectable(selected, enabled = LocalTvInteractive.current, role = Role.Tab,
             interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(label, color = color, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-            fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.Normal)
-        Box(Modifier.width(if (focused) 34.dp else 18.dp).height(3.dp)
-            .background(if (focused || selected) color else Color.Transparent, CircleShape))
+        .heightIn(min = 32.dp).background(fill, CircleShape).padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center) {
+        Text(label, color = if (focused || selected) colors.surface else colors.onSurface,
+            style = MaterialTheme.typography.bodyLarge, maxLines = 1,
+            fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal)
     }
 }
 
 @Composable
-internal fun TvHomeTabs(regions: List<Int>, selected: Int, navigation: FocusRequester,
-    entry: FocusRequester, select: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(5.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val tabs = listOf(TV_RECOMMENDED to R.string.tv_nav_home, TV_POPULAR to R.string.tv_screen_popular) +
-                regions.map { it to regionLabels.getValue(it) }
-            tabs.forEach { (id, label) ->
+internal fun TvHomeTabs(
+    regions: List<Int>, selected: Int, navigation: FocusRequester, entry: FocusRequester,
+    screen: TvScreen = TvScreen.Home, open: (TvScreen) -> Unit = {}, select: (Int) -> Unit,
+) {
+    val region = selected > 0
+    val tabs = if (region) regions.map { it to regionLabels.getValue(it) } else
+        listOf(TV_RECOMMENDED to R.string.tv_nav_home, TV_POPULAR to R.string.tv_screen_popular)
+    Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp, start = 12.dp, end = 12.dp)) {
+        Row(Modifier.align(Alignment.Center).padding(horizontal = 48.dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+            tabs.forEachIndexed { index, (id, label) ->
                 key(id) {
-                    TvTextTab(stringResource(label), id == selected, Modifier.testTag("tv-home-tab:$id")
-                        .then(if (id == selected) Modifier.focusRequester(entry) else Modifier)
-                        .focusProperties { if (id == TV_RECOMMENDED) left = navigation }) { select(id) }
+                    val active = screen == TvScreen.Home && selected == id
+                    TvTextTab(stringResource(label), active, Modifier.testTag("tv-home-tab:$id")
+                        .then(if (active) Modifier.focusRequester(entry) else Modifier)
+                        .focusProperties { if (index == 0) left = navigation }) { select(id) }
                 }
             }
+            if (!region) {
+                homeSections.forEach { (page, title) ->
+                    TvTextTab(stringResource(title), screen == page,
+                        if (screen == page) Modifier.focusRequester(entry) else Modifier) { open(page) }
+                }
+                val active = screen == TvScreen.Home && selected == TV_CONTINUE
+                TvTextTab(stringResource(R.string.tv_continue_watching), active,
+                    if (active) Modifier.focusRequester(entry) else Modifier) { select(TV_CONTINUE) }
+            }
         }
-        androidx.compose.ui.viewinterop.AndroidView(factory = { ctx ->
+        androidx.compose.ui.viewinterop.AndroidView(modifier = Modifier.align(Alignment.TopEnd), factory = { ctx ->
             android.widget.TextClock(ctx).apply {
-                format12Hour = "h:mm a"
+                format12Hour = "hh:mm"
                 format24Hour = "HH:mm"
-                textSize = 22f
+                textSize = 13f
                 setTextColor(android.graphics.Color.WHITE)
                 isFocusable = false
             }

@@ -24,16 +24,16 @@ fun resolveTvPlayerBack(dialogOpen: Boolean, seeking: Boolean, controlsVisible: 
 internal fun tvGridColumns(
     availableDp: Float, gapDp: Float, fontScale: Float, density: Float, home: Boolean = false,
 ): Int {
-    // Home has a permanent left rail. Keep six readable covers across at 960 dp.
-    val minWidth = (if (home) 134f else 158f) * fontScale.coerceAtLeast(1f) * density
-    val limit = when {
-        density >= 1.3f -> 4
-        density >= 1.15f -> 5
-        density >= 1f -> 6
-        density >= 0.85f -> 7
-        else -> 8
+    // Standard TV grid: four columns. Compact modes remain available on smaller sets.
+    val preferred = when {
+        density >= 1.3f -> 2
+        density >= 1.15f -> 3
+        density >= 1f -> 4
+        density >= .85f -> 5
+        else -> 6
     }
-    return ((availableDp + gapDp) / (minWidth + gapDp)).toInt().coerceIn(1, if (home) limit + 1 else limit)
+    val minimum = (if (home) 174f else 182f) * density * fontScale.coerceAtLeast(1f)
+    return ((availableDp + gapDp) / (minimum + gapDp)).toInt().coerceIn(1, preferred)
 }
 
 /** Fallback when an episode/recommendation has gone away or a resume action is no longer available. */

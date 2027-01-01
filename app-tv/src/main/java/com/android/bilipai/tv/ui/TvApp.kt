@@ -37,6 +37,14 @@ import android.view.KeyEvent
 import com.android.bilipai.tv.canAppend
 import com.android.bilipai.tv.TV_RECOMMENDED
 import com.android.bilipai.tv.TV_POPULAR
+import com.android.bilipai.tv.TV_CONTINUE
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import com.android.purebilibili.core.util.FormatUtils
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -140,7 +148,6 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
             }
         }) {
         TvAmbientBackdrop(when (state.route.screen) {
-            TvScreen.Home -> ambientUrl
             TvScreen.Detail -> state.detail?.pic
             else -> null
         })
@@ -197,15 +204,22 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
             onDismiss = viewModel::dismissFavorites) }
         TvSideRail(
             visible = railHasFocus,
-            pinned = state.route.screen == TvScreen.Home,
-            selectedScreen = state.rootScreen,
+            pinned = state.route.screen in listOf(TvScreen.Home, TvScreen.Search) || homeSections.any { it.first == state.route.screen },
+            selectedScreen = if (state.route.screen == TvScreen.Home && state.catalog.homeTab > 0) TvScreen.Region else state.rootScreen,
+            avatar = state.account?.face,
             contentFocus = focusReturn.requester ?: contentFocus,
             navigationFocus = navigationFocus,
             onRailFocusChanged = { railHasFocus = it },
             onNavigate = { screen ->
                 if (state.route.screen == TvScreen.Detail) routeStateHolder.removeState(state.route.key)
-                if (screen == state.route.screen) returnToContent()
-                else viewModel.navigate(TvRoute(screen), root = true)
+                when {
+                    screen == TvScreen.Region -> if (state.route.screen == TvScreen.Home && state.catalog.homeTab > 0) returnToContent()
+                        else viewModel.selectHomeTab(state.regions.first())
+                    screen == TvScreen.Home && (state.route.screen != TvScreen.Home || state.catalog.homeTab != TV_RECOMMENDED) ->
+                        viewModel.selectHomeTab(TV_RECOMMENDED)
+                    screen == state.route.screen -> returnToContent()
+                    else -> viewModel.navigate(TvRoute(screen), root = true)
+                }
             },
             modifier = Modifier.align(Alignment.CenterStart),
         )
@@ -216,30 +230,21 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
 private fun TvHomeContent(
     state: TvUiState, navigationFocus: FocusRequester, contentFocus: FocusRequester, model: TvAppViewModel,
 ) {
-    val catalog = state.catalog
-    val tab = catalog.homeTab
+    val tab = state.catalog.homeTab
+    val catalog = if (tab == TV_CONTINUE) state.catalog.copy(items = state.continuing, hasMore = false) else state.catalog
     val interactive = LocalTvInteractive.current
     val gridFocus = remember { FocusRequester() }
-    val resume = remember { FocusRequester() }
-    val continueItems = state.continuing.takeIf { tab == TV_RECOMMENDED }.orEmpty()
-    val restore = remember { catalog.focusedId }
-    var resumeSelected by remember { mutableStateOf(restore?.startsWith("continue:") == true && continueItems.isNotEmpty()) }
-    // Only restore a card when returning from details. A tab change keeps the tabs in focus.
-    var restoring by remember { mutableStateOf(restore != null && !resumeSelected && catalog.items.isNotEmpty()) }
+    var restoring by remember { mutableStateOf(catalog.focusedId != null && catalog.items.isNotEmpty()) }
     LaunchedEffect(interactive, tab) {
-        if (interactive && !restoring) {
-            if (resumeSelected && tab == TV_RECOMMENDED && continueItems.isNotEmpty()) resume.requestFocus() else contentFocus.requestFocus()
-        }
+        if (interactive && !restoring) contentFocus.requestFocus()
     }
-    Column(Modifier.fillMaxSize().padding(start = compactRailWidth, top = 6.dp)) {
-        TvHomeTabs(state.regions, tab, navigationFocus, contentFocus) {
+    Column(Modifier.fillMaxSize().padding(start = compactRailWidth)) {
+        TvHomeTabs(state.regions, tab, navigationFocus, contentFocus,
+            open = { model.navigate(TvRoute(it), root = true) }) {
             restoring = false
-            resumeSelected = false
             model.selectHomeTab(it)
         }
         if (tab == TV_POPULAR) TvPopularFilters(state, model)
-        TvContinueRow(continueItems, catalog.focusedId, resume, navigationFocus, model::openVideo,
-            { model.focusItem(it, state.route.key) })
         if (catalog.error != null && catalog.items.isNotEmpty()) {
             TvAppButton(model::refresh) { Text(stringResource(R.string.tv_action_retry)) }
         }
@@ -262,8 +267,17 @@ private fun TvHomeContent(
 
 @Composable
 private fun TvPopularFilters(state: TvUiState, model: TvAppViewModel) {
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    var choosePeriod by remember { mutableStateOf(false) }
+    val period = state.catalog.weeklyNumber
+    val periods = state.catalog.periods
+    if (choosePeriod && periods.isNotEmpty()) {
+        TvChoiceDialog(stringResource(R.string.tv_popular_weekly),
+            periods.map { it.number to (stringResource(R.string.tv_weekly_number, it.number) + "  " + it.subject) },
+            onDismiss = { choosePeriod = false }, onChoose = { choosePeriod = false; model.selectPeriod(it) },
+            selectedValue = period)
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
         listOf("popular" to R.string.tv_popular_comprehensive, "ranking" to R.string.tv_popular_ranking,
             "weekly" to R.string.tv_popular_weekly, "precious" to R.string.tv_popular_precious)
             .forEach { (value, label) ->
@@ -271,6 +285,9 @@ private fun TvPopularFilters(state: TvUiState, model: TvAppViewModel) {
                     model.updatePopularFilter(value)
                 }
             }
+        if (state.catalog.popularFilter == "weekly" && period != null) {
+            TvTextTab(stringResource(R.string.tv_weekly_number, period), false) { choosePeriod = true }
+        }
     }
 }
 
@@ -288,11 +305,13 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
     var enteringQuery by remember { mutableStateOf(state.query.isBlank()) }
     BackHandler(enabled = interactive && search && !enteringQuery) { enteringQuery = true }
     if (search && enteringQuery) {
-        TvSearchInput(state, contentFocus, {
+        Box(Modifier.fillMaxSize().padding(start = compactRailWidth)) {
+            TvSearchInput(state, contentFocus, {
             model.search(it)
             enteringQuery = false
         }, onSuggest = model::querySuggest, navigationFocus = navigationFocus,
-            onDelete = model::deleteSearchHistory, onClear = model::clearSearchHistory)
+                onDelete = model::deleteSearchHistory, onClear = model::clearSearchHistory)
+        }
         return
     }
     var searchFilterDialog by remember(state.route.key) { mutableStateOf<String?>(null) }
@@ -357,60 +376,59 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         }
         else -> null
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = if (search) 0.dp else 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (search) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp), verticalAlignment = Alignment.Bottom) {
-                TvPageTitle(state.query, Modifier.weight(1f), horizontal = 0.dp)
-                Text(stringResource(R.string.tv_loaded_count_format, state.catalog.items.size + state.catalog.users.size), Modifier.padding(bottom = 12.dp))
+    val homeSection = homeSections.any { it.first == state.route.screen }
+    val topEntry = remember { FocusRequester() }
+    val screen = state.route.screen
+    Column(Modifier.fillMaxSize().padding(start = if (search || homeSection) compactRailWidth else 0.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (homeSection) {
+            TvHomeTabs(state.regions, TV_RECOMMENDED, navigationFocus, topEntry,
+                screen = screen, open = {
+                    if (it == screen) model.refresh() else model.navigate(TvRoute(it), root = true)
+                }, select = model::selectHomeTab)
+            LaunchedEffect(interactive) {
+                if (interactive && state.catalog.focusedId == null) topEntry.requestFocus()
             }
-        } else Row(verticalAlignment = Alignment.CenterVertically) {
-            if (libraryTabs.any { it.first == state.route.screen }) {
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                    libraryTabs.forEach { (screen, label) ->
-                        TvTextTab(stringResource(label), state.route.screen == screen,
-                            Modifier.focusProperties { if (screen == TvScreen.History) left = navigationFocus }) {
-                            if (state.route.screen != screen) model.navigate(TvRoute(screen), root = true)
-                        }
-                    }
+        } else if (screen != TvScreen.Space) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), verticalAlignment = Alignment.Bottom) {
+                val title = when (screen) {
+                    TvScreen.Followings -> stringResource(R.string.tv_screen_followings)
+                    TvScreen.Popular -> stringResource(R.string.tv_screen_popular)
+                    TvScreen.Search -> state.query
+                    else -> state.route.label
                 }
-            } else Text(when (state.route.screen) {
-                TvScreen.Home -> stringResource(R.string.tv_recommended_for_you)
-                TvScreen.Popular -> stringResource(R.string.tv_screen_popular)
-                TvScreen.Region -> stringResource(
-                    R.string.tv_screen_region_format,
-                    stringResource(regionLabels[state.catalog.regionTid] ?: R.string.tv_region_games),
-                )
-                TvScreen.Following -> stringResource(R.string.tv_screen_following)
-                TvScreen.Followings -> stringResource(R.string.tv_screen_followings)
-                TvScreen.Space -> state.catalog.space?.name ?: state.route.label.ifBlank { stringResource(R.string.tv_screen_space_fallback) }
-                TvScreen.Search -> state.query
-                TvScreen.History -> stringResource(R.string.tv_screen_history)
-                TvScreen.Folders -> stringResource(R.string.tv_screen_folders)
-                TvScreen.Favorites -> state.route.label
-                TvScreen.WatchLater -> stringResource(R.string.tv_screen_watch_later)
-                else -> "BiliPai"
-            }, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f),
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            // BV 式页头计数：让用户对列表体量与加载进度有预期。
-            if (state.catalog.items.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.tv_loaded_count_format, state.catalog.items.size),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = AppSpacingTokens.Medium, bottom = AppSpacingTokens.ExtraSmall),
-                )
+                TvPageTitle(title, Modifier.weight(1f), horizontal = 0.dp)
+                Text(stringResource(R.string.tv_loaded_count_format, state.catalog.items.size + state.catalog.users.size),
+                    Modifier.padding(end = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.labelMedium)
+                if (!search) TvAppButton(model::refresh) { Text(stringResource(R.string.tv_action_refresh)) }
             }
-            TvAppButton(onClick = model::refresh, enabled = state.route.screen != TvScreen.Search || state.query.isNotBlank(), modifier = Modifier) { Text(stringResource(R.string.tv_action_refresh)) }
         }
-        if (state.route.screen == TvScreen.Following) TvAppButton({ model.navigate(TvRoute(TvScreen.Followings)) }) { Text(stringResource(R.string.tv_screen_followings)) }
+        if (screen == TvScreen.Following) Row(Modifier.padding(horizontal = 20.dp)) {
+            TvTextTab(stringResource(R.string.tv_screen_followings), false) { model.navigate(TvRoute(TvScreen.Followings)) }
+        }
         state.catalog.space?.let { profile ->
-            Text(profile.sign.ifBlank { stringResource(R.string.tv_space_bio_empty) }, maxLines = 2, style = MaterialTheme.typography.bodyLarge)
-            TvAppButton(model::toggleFollow, Modifier.focusRequester(followFocus), isLoading = state.actionBusy) { Text(stringResource(if (profile.isFollowed) R.string.tv_action_followed_unfollow else R.string.tv_action_follow)) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                AsyncImage(FormatUtils.fixImageUrl(profile.face), null, Modifier.size(44.dp).clip(CircleShape),
+                    contentScale = ContentScale.Crop)
+                Column(Modifier.weight(1f)) {
+                    Text(profile.name.ifBlank { state.route.label }, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    Text(profile.sign.ifBlank { stringResource(R.string.tv_space_bio_empty) }, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
+                }
+                TvAppButton(model::toggleFollow, Modifier.focusRequester(followFocus), isLoading = state.actionBusy) {
+                    Text(stringResource(if (profile.isFollowed) R.string.tv_action_followed_unfollow else R.string.tv_action_follow))
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                listOf("pubdate" to R.string.tv_space_new, "click" to R.string.tv_space_views,
+                    "stow" to R.string.tv_space_favorites).forEach { (value, title) ->
+                    TvTextTab(stringResource(title), state.catalog.spaceOrder == value) { model.selectSpaceOrder(value) }
+                }
+            }
         }
         if (personal) {
             TvListToolbar(state.catalog, model::filterList, model::toggleManagement,
-                onClear = { clearConfirm = true }, history = state.route.screen == TvScreen.History,
+                switchOrder = model::switchWatchOrder, onClear = { clearConfirm = true }, history = state.route.screen == TvScreen.History,
                 watchLater = state.route.screen == TvScreen.WatchLater, favorites = state.route.screen == TvScreen.Favorites,
                 historyFilter = state.catalog.historyFilter, onHistoryFilter = model::updateHistoryFilter,
                 favoriteOrder = state.catalog.favoriteOrder, onFavoriteOrder = model::updateFavoriteOrder)
@@ -442,8 +460,8 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
             }
         }
         if (state.catalog.loading && state.catalog.items.isEmpty() && state.catalog.users.isEmpty() && state.catalog.folders.isEmpty()) {
-            if (search) {
-                LaunchedEffect(interactive) { if (interactive) contentFocus.requestFocus() }
+            if (search || homeSection) {
+                LaunchedEffect(interactive) { if (interactive && search) contentFocus.requestFocus() }
                 TvSkeletonGrid(Modifier.weight(1f), state.gridDensity)
             } else TvStateFeedback(stringResource(R.string.tv_loading), stringResource(R.string.tv_action_back_recommended),
                 { model.navigate(TvRoute(), root = true) }, contentFocus, Modifier.weight(1f))
@@ -454,9 +472,9 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                 val restoreIndex = remember(state.catalog.folders) {
                     resolveTvFocusIndex(state.catalog.folders.map { "folder:${it.id}" }, state.catalog.focusedId, 0)
                 }
-                LaunchedEffect(first, interactive) { if (interactive) first.requestFocus() }
+                LaunchedEffect(first, interactive) { if (interactive && state.catalog.focusedId != null) first.requestFocus() }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val columns = (maxWidth.value / 224f).toInt().coerceIn(1, 5)
+                    val columns = (maxWidth.value / 190f).toInt().coerceIn(1, 4)
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         state.catalog.folders.chunked(columns).forEachIndexed { row, folders ->
@@ -465,13 +483,15 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                                     val folder = folders.getOrNull(col)
                                     val index = row * columns + col
                                     if (folder == null) Box(Modifier.weight(1f))
-                                    else TvAppButton({ model.navigate(TvRoute(TvScreen.Favorites, folderId = folder.id, label = folder.title)) },
-                                        Modifier.weight(1f).height(90.dp)
+                                    else com.android.bilipai.tv.ui.components.TvAppCard({ model.navigate(TvRoute(TvScreen.Favorites, folderId = folder.id, label = folder.title)) },
+                                        Modifier.weight(1f)
                                             .then(if (index == restoreIndex) Modifier.focusRequester(first).focusRequester(contentFocus) else Modifier)
                                             .focusProperties { if (col == 0) left = navigationFocus }
                                             .onFocusChanged { if (it.isFocused) model.focusItem("folder:${folder.id}", state.route.key) }) {
+                                        AsyncImage(FormatUtils.fixImageUrl(folder.cover), null, Modifier.fillMaxWidth().aspectRatio(1.6f),
+                                            contentScale = ContentScale.Crop)
                                         Text(stringResource(R.string.tv_folder_count_format, folder.title, folder.media_count),
-                                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                            Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -488,11 +508,8 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                 { index, offset -> model.saveScroll(index, offset, state.route.key) }, Modifier.weight(1f),
                 canLoadMore = state.catalog.page > 0 && state.catalog.canAppend, onLoadMore = model::loadMore,
                 densityScale = state.gridDensity, onDensityChange = model::updateGridDensity,
-                requestInitialFocus = state.resumeAction != "follow",
-                supportingContent = if (state.route.screen == TvScreen.Following) { video ->
-                    Text(java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA).format(java.util.Date(video.pubdate * 1000)),
-                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
-                } else watchProgressContent) }
+                requestInitialFocus = state.resumeAction != "follow" && (!homeSection || state.catalog.focusedId != null),
+                supportingContent = watchProgressContent) }
             !state.catalog.loading && state.catalog.error == null && state.route.screen != TvScreen.Search -> {
                 TvStateFeedback(stringResource(if (state.catalog.hasMore) R.string.tv_empty_current_page else R.string.tv_empty_content),
                     stringResource(if (state.catalog.hasMore) R.string.tv_action_load_next_page else R.string.tv_action_refresh), if (state.catalog.hasMore) model::loadMore else model::refresh,

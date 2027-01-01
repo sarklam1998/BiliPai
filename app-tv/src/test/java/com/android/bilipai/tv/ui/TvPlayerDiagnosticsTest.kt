@@ -1,6 +1,7 @@
 package com.android.bilipai.tv.ui
 
 import com.android.bilipai.tv.*
+import com.android.bilipai.tv.R
 import com.android.purebilibili.core.player.PlaybackStatus
 import com.android.purebilibili.core.player.SharedPlaybackState
 import org.junit.jupiter.api.Assertions.*

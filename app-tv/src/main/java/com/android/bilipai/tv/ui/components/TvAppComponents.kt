@@ -34,8 +34,6 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.FilterChip
-import androidx.tv.material3.FilterChipDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.android.bilipai.tv.ui.LocalTvReduceMotion
@@ -48,6 +46,7 @@ internal fun TvAppCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource? = null,
+    video: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -56,7 +55,7 @@ internal fun TvAppCard(
     val reduce = LocalTvReduceMotion.current
     val scale = animateFloatAsState(if (focused && !reduce) TvUiTokens.focusedCardScale else 1f,
         tween(if (reduce) 0 else TvMotion.focusMs, easing = AppMotionEasing.Continuity), label = "tv-card-focus")
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
     val colors = MaterialTheme.colorScheme
     Card(
         onClick = { if (interactive) onClick() },
@@ -65,9 +64,9 @@ internal fun TvAppCard(
         },
         shape = CardDefaults.shape(shape = shape),
         colors = CardDefaults.colors(
-            containerColor = colors.surfaceVariant,
+            containerColor = if (video) androidx.compose.ui.graphics.Color.Transparent else colors.surfaceVariant,
             contentColor = colors.onSurface,
-            focusedContainerColor = colors.secondaryContainer,
+            focusedContainerColor = if (video) androidx.compose.ui.graphics.Color.Transparent else colors.secondaryContainer,
             focusedContentColor = colors.onSurface,
             pressedContainerColor = colors.primary.copy(alpha = 0.22f),
             pressedContentColor = colors.onSurface,
@@ -76,7 +75,7 @@ internal fun TvAppCard(
             focusedScale = 1f, pressedScale = 1f
         ),
         border = CardDefaults.border(focusedBorder = Border(
-            border = BorderStroke(TvUiTokens.focusBorderWidth, MaterialTheme.colorScheme.primary),
+            border = BorderStroke(TvUiTokens.focusBorderWidth, colors.onSurface.copy(alpha = .8f)),
             shape = shape,
         )),
         interactionSource = source,
@@ -100,10 +99,11 @@ internal fun TvAppButton(
         enabled = enabled && interactive,
         interactionSource = source,
         shape = ButtonDefaults.shape(shape = TvUiTokens.buttonShape),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 5.dp),
         scale = ButtonDefaults.scale(focusedScale = if (LocalTvReduceMotion.current) 1f else 1.035f),
         colors = ButtonDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.primary,
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+            focusedContainerColor = MaterialTheme.colorScheme.onSurface,
+            focusedContentColor = MaterialTheme.colorScheme.surface,
         ),
     ) {
         // Retain the focused target while its action is in progress.
@@ -128,7 +128,7 @@ internal fun TvNavigationItem(
         modifier = modifier.then(rememberReturnFocus(source, interactive))
             .heightIn(min = TvUiTokens.minimumButtonHeight)
             .semantics { this.selected = selected },
-        shape = ButtonDefaults.shape(shape = TvUiTokens.buttonShape),
+        shape = ButtonDefaults.shape(shape = MaterialTheme.shapes.medium),
         scale = ButtonDefaults.scale(focusedScale = 1f),
         colors = ButtonDefaults.colors(
             containerColor = if (selected) colors.primary.copy(alpha = 0.18f) else colors.surfaceVariant,
@@ -138,7 +138,7 @@ internal fun TvNavigationItem(
         ),
         border = ButtonDefaults.border(focusedBorder = Border(
             border = BorderStroke(TvUiTokens.focusBorderWidth, colors.primary),
-            shape = TvUiTokens.buttonShape,
+            shape = MaterialTheme.shapes.medium,
         )),
         content = content,
     )
@@ -155,46 +155,4 @@ private fun rememberReturnFocus(source: MutableInteractionSource, interactive: B
         onDispose { if (target?.requester === requester) target.requester = null }
     }
     return Modifier.focusRequester(requester)
-}
-
-/**
- * 官方 FilterChip 适配：筛选行（热门子分类、分区、历史类型、已看完）统一使用官方选中语义，
- * 形态与焦点边框沿用 TV tokens；选中态与焦点态分别表达。
- */
-@Composable
-internal fun TvFilterChip(
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val interactive = LocalTvInteractive.current
-    val source = remember { MutableInteractionSource() }
-    val colors = MaterialTheme.colorScheme
-    val shape = TvUiTokens.buttonShape
-    FilterChip(
-        selected = selected,
-        onClick = { if (interactive) onClick() },
-        enabled = interactive,
-        interactionSource = source,
-        modifier = modifier.then(rememberReturnFocus(source, interactive))
-            .heightIn(min = TvUiTokens.minimumButtonHeight)
-            .semantics { this.selected = selected },
-        shape = FilterChipDefaults.shape(shape = shape),
-        colors = FilterChipDefaults.colors(
-            containerColor = colors.surfaceVariant,
-            contentColor = colors.onSurface,
-            focusedContainerColor = colors.surfaceVariant,
-            focusedContentColor = colors.onSurface,
-            selectedContainerColor = colors.primary.copy(alpha = 0.18f),
-            selectedContentColor = colors.primary,
-            focusedSelectedContainerColor = colors.primary.copy(alpha = 0.28f),
-            focusedSelectedContentColor = colors.primary,
-        ),
-        border = FilterChipDefaults.border(focusedBorder = Border(
-            border = BorderStroke(TvUiTokens.focusBorderWidth, colors.primary),
-            shape = shape,
-        )),
-        content = content,
-    )
 }
