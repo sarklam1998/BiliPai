@@ -1,6 +1,19 @@
 # BiliPai TV
 
-本 fork 的 Android 构建与发布目标是 `:app-tv`，包名为 `com.android.bilipai.tv`。最低 Android 8.0（API 26），分发包仅含 arm64-v8a。
+本 fork 的 Android 构建与发布目标是 `:app-tv`，包名为 `com.android.bilipai.tv`。最低 Android 7.0（API 24）。按电视系统支持的架构安装其中一个独立 APK。
+
+| 系统支持的 ABI | 安装包 |
+| --- | --- |
+| 包含 arm64-v8a | `BiliPai-TV-arm64-v8a.apk` |
+| 仅支持 32 位 ARM，包含 armeabi-v7a | `BiliPai-TV-armeabi-v7a.apk` |
+
+64 位芯片也可能运行 32 位系统。可用 `adb shell getprop ro.product.cpu.abilist` 查看系统列表。两包共用包名、版本码和签名。同版本切换安装包时需手动覆盖安装。
+
+### Android 7 兼容性
+
+TV 实际依赖的 Compose UI 和 Foundation 1.13.1、Coil 3.7.0、Haze 2.3.0、Cronet 500.1.0 要求 API 24，Media3 1.11.2 要求 API 23。TV 使用核心库脱糖兼容日期时间和 Base64。Android 7 的弹幕使用普通画布，安装更新使用系统安全设置的「未知来源」开关。Android 8 及以上按应用授权。
+
+项目附带的 FFmpeg 音频扩展只适用于 Android 8 及以上的 arm64 进程。32 位设备和 Android 7 通过系统解码器播放，杜比音频取决于系统解码能力。
 
 ## 遥控器
 
@@ -46,11 +59,11 @@ bash scripts/ci_verify.sh Debug
 bash scripts/ci_verify.sh Release
 ```
 
-两种构建都会检查 TV 模块边界并运行 TV 单测。Release 输出为 `app-tv/build/outputs/apk/release/app-tv-release-unsigned.apk`。单独构建可执行 `./gradlew --configure-on-demand -PtvArm64Only=true :app-tv:assembleRelease`。
+两种构建都会检查 TV 模块边界并运行 TV 单测。Debug 和 Release 都按 ABI 分包。Release 未签名产物位于 `app-tv/build/outputs/apk/release/`，文件名为 `app-tv-<ABI>-release-unsigned.apk`。仅构建可执行 `./gradlew --configure-on-demand :app-tv:assembleRelease`。
 
-分支与 PR 仅生成调试 APK。发布标签使用 `v*` 或 `tv-v*`，工作流签名后仅上传 TV APK，版本信息嵌入发布说明供更新检查读取。APK 的 versionName 含有 beta（不区分大小写）时标记为 GitHub 预发布版。发布前递增 TV 的 versionCode 和 versionName，更新 CHANGELOG.md 第一节。
+分支与 PR 仅生成调试 APK。发布标签使用 `v*` 或 `tv-v*`，工作流分别签名并上传两个 TV APK，版本信息嵌入发布说明供更新检查读取。APK 的 versionName 含有 beta（不区分大小写）时标记为 GitHub 预发布版。发布前递增 TV 的 versionCode 和 versionName，更新 CHANGELOG.md 第一节。
 
-签名沿用 ABTV 的 PKCS#12 证书。GitHub Actions 需要配置 `RELEASE_KEYSTORE_BASE64`、`RELEASE_STORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`。在本地使用同一证书签名后，设置好 ANDROID_HOME 并运行 `bash scripts/release_smoke_gate.sh 已签名的APK路径` 校验签名、对齐、包名、TV 入口、安装权限、最低 SDK 和 ABI。本地和 CI 都会比对 beta.2 使用的 ABTV 证书公开指纹，签名不一致时阻止发版。
+签名沿用 ABTV 的 PKCS#12 证书。GitHub Actions 需要配置 `RELEASE_KEYSTORE_BASE64`、`RELEASE_STORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`。本地设置 `ANDROID_HOME`，通过环境变量 `STORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD` 提供签名参数，运行 `bash scripts/sign_tv_release.sh 密钥库路径 releases`。脚本使用 jq 读取 Gradle 输出，调用 `scripts/release_smoke_gate.sh` 逐包校验签名、对齐、包名、TV 入口、安装权限、最低 SDK 和 ABI，最后输出两包的发布元数据。本地和 CI 都会比对 beta.2 使用的 ABTV 证书公开指纹，签名不一致时阻止发版。
 
 ## 应用内升级
 
@@ -60,7 +73,7 @@ bash scripts/ci_verify.sh Release
 
 确认下载后可查看进度、取消或收起弹窗。收起后可在设置中重新打开，退出应用进程可能中断下载。校验通过后选择「安装更新」，首次安装按系统提示允许本应用安装未知应用，返回后在系统安装器内确认。电视厂商或管理员可能限制安装。安装失败时可回到设置重试。
 
-工作流将签名后 APK 的 SHA-256 和版本信息写入 GitHub Release 说明末尾的 `<!-- tv-build … -->` 注释。请保留该注释和 `BiliPai-TV-arm64-v8a.apk` 附件名。客户端读取本仓库最近 20 条公开发布，比较 Android 版本码和版本名（含 beta 序号），只接受与已安装应用签名相同、包名为 `com.android.bilipai.tv` 的更高版本。旧版 0.2.0-beta.2 仍需手动安装本次 APK 才能使用应用内下载。
+工作流将签名后 APK 的 SHA-256 和版本信息写入 GitHub Release 说明末尾的 `<!-- tv-build … -->` 注释。请保留该注释及两个 APK 的原文件名。客户端按 `Build.SUPPORTED_ABIS` 优先选择 arm64-v8a，否则选择系统支持的 armeabi-v7a。缺少匹配附件时跳过该版本。下载后和安装前还会检查包内的原生库架构及最低系统版本。客户端读取本仓库最近 20 条公开发布，比较 Android 版本码和版本名（含 beta 序号），只接受与已安装应用签名相同、包名为 `com.android.bilipai.tv` 的更高版本。旧版 0.2.0-beta.2 仍需手动安装本次 APK 才能使用应用内下载。
 
 ## 插件中心与空降助手
 

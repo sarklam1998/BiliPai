@@ -20,7 +20,12 @@ grep -F "package: name='com.android.bilipai.tv'" <<< "$info"
 grep -F "leanback-launchable-activity: name='com.android.bilipai.tv.TvActivity'" <<< "$info"
 grep -Fx "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'" <<< "$info"
 grep -Fx "minSdkVersion:'24'" <<< "$info"
-grep -E "^native-code: +'arm64-v8a' *$" <<< "$info"
+case "${apk##*/}" in
+  BiliPai-TV-arm64-v8a.apk) abi=arm64-v8a ;;
+  BiliPai-TV-armeabi-v7a.apk) abi=armeabi-v7a ;;
+  *) echo "Unexpected TV release filename: ${apk##*/}" >&2; exit 1 ;;
+esac
+grep -E "^native-code: +'$abi' *$" <<< "$info"
 if grep -q '^application-debuggable' <<< "$info"; then
   echo 'Refusing a debuggable release APK.' >&2
   exit 1

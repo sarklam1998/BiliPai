@@ -11,3 +11,11 @@ esac
 python3 -B scripts/check_tv_architecture.py
 ./gradlew --configure-on-demand \
   :app-tv:testDebugUnitTest ":app-tv:assemble$variant"
+
+for abi in arm64-v8a armeabi-v7a; do
+  apk="app-tv/build/outputs/apk/debug/app-tv-$abi-debug.apk"
+  if [[ "$variant" == Release ]]; then
+    apk="app-tv/build/outputs/apk/release/app-tv-$abi-release-unsigned.apk"
+  fi
+  [[ -s "$apk" ]] || { echo "Missing TV APK: $apk" >&2; exit 1; }
+done
