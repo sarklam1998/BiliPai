@@ -2,6 +2,7 @@
 """Check TV boundaries and manifest contracts without Gradle or compilation."""
 from pathlib import Path
 import re
+import struct
 import sys
 import xml.etree.ElementTree as ET
 
@@ -38,16 +39,25 @@ manifest = ET.parse(ROOT / 'app-tv/src/main/AndroidManifest.xml').getroot()
 application = manifest.find('application')
 require(application is not None, 'Missing TV application')
 require(application.get(ANDROID + 'allowBackup') == 'false', 'Session backups must remain disabled')
-for resource in ('banner', 'icon'):
-    value = application.get(ANDROID + resource, '')
-    require(value.startswith('@drawable/'), 'Missing TV ' + resource)
-    require((ROOT / 'app-tv/src/main/res/drawable' / (value.split('/')[-1] + '.xml')).exists(), 'Missing drawable: ' + value)
+for resource, dimensions in {'banner': (160, 90), 'icon': (48, 48)}.items():
+    value = application.get(ANDROID + resource)
+    require(value == '@drawable/tv_' + resource, 'Missing TV ' + resource)
+    for density, factor in [('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), ('xxxhdpi', 4)]:
+        path = ROOT / 'app-tv/src/main/res' / ('drawable-' + density) / ('tv_' + resource + '.png')
+        expected = tuple(int(n * factor) for n in dimensions)
+        data = path.read_bytes()[:26] if path.is_file() else b''
+        require(data.startswith(b'\x89PNG\r\n\x1a\n') and len(data) == 26 and
+                struct.unpack('>II', data[16:24]) == expected and data[25] == 2,
+                f'Expected RGB {expected} launcher artwork at {path}')
 activities = application.findall('activity')
 launchers = [activity for activity in activities if {
     category.get(ANDROID + 'name') for category in activity.findall('intent-filter/category')
 } >= {'android.intent.category.LEANBACK_LAUNCHER', 'android.intent.category.LAUNCHER'}]
 require(len(launchers) == 1, 'TV needs one ordinary and Leanback launcher activity')
 if launchers:
+    for resource in ('banner', 'icon'):
+        require(launchers[0].get(ANDROID + resource) == application.get(ANDROID + resource),
+                'Leanback must declare the application ' + resource)
     require(launchers[0].get(ANDROID + 'screenOrientation') == 'landscape', 'TV must start in landscape')
 features = {feature.get(ANDROID + 'name'): feature.get(ANDROID + 'required', 'true') for feature in manifest.findall('uses-feature')}
 for feature in ('android.hardware.touchscreen', 'android.hardware.camera', 'android.software.leanback'):

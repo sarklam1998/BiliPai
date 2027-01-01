@@ -28,6 +28,8 @@
         </provider>
         <activity
             android:name=".TvActivity"
+            android:banner="@drawable/tv_banner"
+            android:icon="@drawable/tv_icon"
             android:exported="true"
             android:screenOrientation="landscape"
             android:windowSoftInputMode="adjustResize">
