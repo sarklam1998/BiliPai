@@ -5,7 +5,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class TvPreferences(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("tv_preferences", Context.MODE_PRIVATE)
+    private val app = context.applicationContext
+    private val prefs = app.getSharedPreferences("tv_preferences", Context.MODE_PRIVATE)
     var updateSource: TvUpdateSource
         get() = TvUpdateSource.saved(prefs.getString("update_source", null))
         set(value) { prefs.edit().putString("update_source", value.host).apply() }
@@ -33,7 +34,7 @@ class TvPreferences(context: Context) {
             prefs.getString("regions", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() })
         set(value) { prefs.edit().putString("regions", value.joinToString(",")).apply() }
     var quality: Int
-        get() = prefs.getInt("quality", 64)
+        get() = if (prefs.contains("quality")) prefs.getInt("quality", 64) else tvDefaultQuality(tvCellular(app))
         set(value) { prefs.edit().putInt("quality", value).apply() }
     var autoContinue: Boolean
         get() = prefs.getBoolean("auto_continue", false)

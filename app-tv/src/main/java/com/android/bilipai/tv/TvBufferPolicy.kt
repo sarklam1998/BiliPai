@@ -20,10 +20,16 @@ internal data class TvBufferPolicy(val lowRam: Boolean, val cellular: Boolean) {
     val backMs = if (lowRam) 0 else 3_000
 }
 
+internal fun tvCellular(context: Context): Boolean {
+    val network = context.getSystemService(ConnectivityManager::class.java) ?: return false
+    return network.getNetworkCapabilities(network.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+}
+
+internal fun tvDefaultQuality(cellular: Boolean): Int = if (cellular) 64 else 80
+
 internal fun tvLoadControl(context: Context): LoadControl {
     val memory = context.getSystemService(ActivityManager::class.java)
-    val network = context.getSystemService(ConnectivityManager::class.java)
-    val cellular = network?.getNetworkCapabilities(network.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+    val cellular = tvCellular(context)
     val policy = TvBufferPolicy(memory?.isLowRamDevice == true || Runtime.getRuntime().maxMemory() <= 128L * 1024 * 1024, cellular)
     return DefaultLoadControl.Builder()
         .setBufferDurationsMs(policy.minMs, policy.maxMs, policy.startMs, policy.restartMs)

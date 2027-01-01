@@ -121,7 +121,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     val timing = remember { if (privacyMode) null else TvStartupTiming(enteredMs, android.os.SystemClock::elapsedRealtime) }
     val stage = remember { MutableStateFlow(TvLoadStage.Detail) }
     val session = remember {
-        SharedPlaybackSession(context, preferredVideoCodec = playback.codec.ifEmpty { "avc1" },
+        SharedPlaybackSession(context, preferHardware = true, preferredVideoCodec = "hev1",
             mediaFactory = ::tvMediaTransport,
             loadControl = tvLoadControl(context),
             // BiliPai mobile defaults to continuous progressive audio + video, even with a SegmentBase.
@@ -194,7 +194,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         val manualRetry = appliedRetry != retry
         appliedRetry = retry
         if (manualRetry && session.state.value.info == null) loader.invalidateDetail(route.bvid, route.aid, cid)
-        session.load(SharedPlaybackRequest(route.bvid, route.aid, cid, quality, startPosition, audioQuality, audioLanguage, playback.codec.ifEmpty { "avc1" }),
+        session.load(SharedPlaybackRequest(route.bvid, route.aid, cid, quality, startPosition, audioQuality, audioLanguage, playback.codec.takeIf { it.isNotBlank() }),
             playOnLoad && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED), refresh = manualRetry)
         if (session.state.value.status == PlaybackStatus.Ready) timing?.prepared()
     }

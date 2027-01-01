@@ -30,10 +30,18 @@ class TvPlaybackLoaderTest {
         details: suspend () -> Result<ViewInfo> = { delay(100); Result.success(confirmed) },
         streams: suspend (Long) -> PlayUrlData = { delay(400); media },
         progress: suspend () -> Long? = { delay(200); 25_000L },
+        filter: (PlayUrlData, String?) -> PlayUrlData = { data, _ -> data },
     ) = TvPlaybackLoader(this, StandardTestDispatcher(testScheduler), { owner },
         { _, _ -> cached }, { _, _, _ -> details() },
         { _, cid, _, _ -> calls.add(cid); streams(cid) },
-        { _, _ -> reads++; progress() }, { 0L })
+        { _, _ -> reads++; progress() }, { 0L }, filter)
+
+    @Test fun automaticTrackFilteringDoesNotPoisonTheCatalogueOnManualSwitch() = runTest {
+        val loader = loader(filter = { data, codec -> if (codec == null) data.copy(quality = 32) else data })
+        assertEquals(32, loader.load(request, false).getOrThrow().streams.quality)
+        assertEquals(64, loader.load(request.copy(videoCodec = "av01"), false).getOrThrow().streams.quality)
+        assertEquals(1, calls.size)
+    }
 
     @Test fun diagnosticsFollowTheRealRequestAndResumePath() = runTest {
         val stages = mutableListOf<TvLoadStage>()

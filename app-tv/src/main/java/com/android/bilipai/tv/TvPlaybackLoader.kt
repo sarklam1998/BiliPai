@@ -89,6 +89,7 @@ internal class TvPlaybackLoader(
         HistoryRepository.getPlaybackHistory(bvid, cid).getOrThrow().resumePositionMs(cid)
     },
     nowMs: () -> Long = System::currentTimeMillis,
+    private val trackFilter: (PlayUrlData, String?) -> PlayUrlData = { data, _ -> data },
 ) {
     private val requests = CoroutineScope(scope.coroutineContext + io)
     // Share the retry budget between the focused card and the foreground request.
@@ -174,11 +175,14 @@ internal class TvPlaybackLoader(
                     val data = attempt {
                         if (part == guessed && early != null) early.await().getOrThrow() else fetch(key(part))
                     }.getOrElse { throw PlaybackLoadException(info, it) }
+                    // Probe on the load dispatcher and overlap it with progress lookup. Do not mutate
+                    // the cached catalogue: a later manual codec selection needs all representations.
+                    val filtered = trackFilter(data, request.videoCodec)
                     if (progress != null && !progress.isCompleted) stage(TvLoadStage.Position)
                     val serverMs = progress?.let { withTimeoutOrNull(TV_HISTORY_GRACE_MS) { it.await() } }
                     check(owner == account()) { "Playback account changed" }
                     stage(TvLoadStage.Prepare)
-                    LoadedPlayback(info, data, serverMs)
+                    LoadedPlayback(info, filtered, serverMs)
                 } finally {
                     progress?.cancel()
                     positions.invalidate(part)

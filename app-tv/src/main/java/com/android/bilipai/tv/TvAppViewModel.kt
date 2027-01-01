@@ -225,7 +225,7 @@ internal fun TvUiState.videoRoute(video: VideoItem): TvRoute {
 class TvAppViewModel(application: Application, private val savedState: SavedStateHandle) : AndroidViewModel(application) {
     private val preferences = TvPreferences(application)
     private val recent = RecentPlaybackStore(application)
-    internal val playbackLoader = TvPlaybackLoader(viewModelScope)
+    internal val playbackLoader = TvPlaybackLoader(viewModelScope, trackFilter = TvVideoTracks(application)::filter)
     internal var playerEntryMs = 0L
         private set
     private var focusWarmup: Job? = null

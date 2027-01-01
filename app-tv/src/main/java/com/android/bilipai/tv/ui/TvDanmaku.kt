@@ -175,7 +175,9 @@ internal fun TvDanmakuOverlay(
 
     AndroidView(
         factory = { context ->
-            DanmakuRenderView(context).apply {
+            // PlayerView uses SurfaceView. With this combination the shared renderer can draw on
+            // its own Choreographer thread on Android 11+, leaving the main thread for the OSD.
+            DanmakuRenderView(context, usesIndependentSurface = android.os.Build.VERSION.SDK_INT >= 30).apply {
                 // 被动覆盖层：触摸与焦点全部让给遥控器导航
                 setRendererTouchable(false)
                 isFocusable = false

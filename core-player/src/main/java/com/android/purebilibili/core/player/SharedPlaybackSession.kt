@@ -203,7 +203,9 @@ class SharedPlaybackSession(
         mutableState.update { previous.copy(status = if (recovering) PlaybackStatus.Recovering else PlaybackStatus.Loading,
             playing = false, firstFrameRendered = false, canSeek = false, error = null, failure = null) }
         lastTickMs = android.os.SystemClock.elapsedRealtime()
-        val result = loadPlayback(request, recovering || refresh)
+        // A caller filtering tracks before selection must retain AVC for decoder recovery.
+        val loadRequest = if (decoderFallback) request.copy(videoCodec = "avc1") else request
+        val result = loadPlayback(loadRequest, recovering || refresh)
         currentCoroutineContext().ensureActive()
         if (closed || ticket != generation) return
         val loaded = result.getOrElse { loadError ->
