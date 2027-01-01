@@ -78,6 +78,7 @@ class SharedPlaybackSession(
     private val preferredVideoCodec: String = "avc1",
     private val mediaFactory: ((List<List<String>>) -> DataSource.Factory)? = null,
     loadControl: androidx.media3.exoplayer.LoadControl? = null,
+    private val useDashSegments: Boolean = true,
     private val loadPlayback: suspend (SharedPlaybackRequest, Boolean) -> Result<LoadedPlayback> =
         { request, _ -> SharedPlaybackRepository.load(request) },
 ) : AutoCloseable {
@@ -309,7 +310,7 @@ class SharedPlaybackSession(
         )
         if (video != null) {
             val upstream = upstream(listOf(videoUrls, audioUrls))
-            if (!video.segmentBase?.initialization.isNullOrBlank() && !video.segmentBase?.indexRange.isNullOrBlank()
+            if (useDashSegments && !video.segmentBase?.initialization.isNullOrBlank() && !video.segmentBase?.indexRange.isNullOrBlank()
                 && (audio == null || !audio.segmentBase?.initialization.isNullOrBlank() && !audio.segmentBase?.indexRange.isNullOrBlank())) {
                 val manifest = buildLocalDashManifest(data.timelength, (requireNotNull(dash).minBufferTime * 1000).toLong(),
                     listOf(video), listOfNotNull(audio)).toByteArray()
@@ -321,8 +322,9 @@ class SharedPlaybackSession(
                     .setUri(manifestUri).setMimeType(MimeTypes.APPLICATION_MPD).build()), video.id, audio?.id ?: -1)
             }
             val factory = ProgressiveMediaSource.Factory(upstream).setLoadErrorHandlingPolicy(boundedLoadPolicy)
-            val videoSource = factory.createMediaSource(MediaItem.fromUri(video.getValidUrl()))
-            val source = audio?.let { MergingMediaSource(videoSource, factory.createMediaSource(MediaItem.fromUri(it.getValidUrl()))) }
+            // baseUrl already holds the selected signed primary or recovery URL. Do not re-rank it here.
+            val videoSource = factory.createMediaSource(MediaItem.fromUri(video.baseUrl))
+            val source = audio?.let { MergingMediaSource(videoSource, factory.createMediaSource(MediaItem.fromUri(it.baseUrl))) }
                 ?: videoSource
             return PreparedSource(source, video.id, audio?.id ?: -1)
         }
@@ -377,7 +379,9 @@ class SharedPlaybackSession(
     }
 
     /** Use the same bounded retry counters for a stalled loader as for an explicit I/O error. */
-    fun onBufferTimeout() {
+    fun onBufferTimeout(onlySwitchCdn: Boolean = false) {
+        // A burst of short stalls should not restart a stream on the same node.
+        if (onlySwitchCdn && (cdnIndex >= alternatives || cdnIndex >= 2)) return
         if (closed || mutableState.value.status != PlaybackStatus.Ready ||
             !player.playWhenReady || player.playbackState != Player.STATE_BUFFERING) return
         preservedSpeed = player.playbackParameters.speed

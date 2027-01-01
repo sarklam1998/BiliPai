@@ -17,6 +17,7 @@ import com.android.purebilibili.data.model.response.ViewInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.android.bilipai.tv.tvMediaTransport
 import com.android.bilipai.tv.TvBufferWatch
+import com.android.bilipai.tv.TvRebufferWindow
 import kotlinx.coroutines.launch
 import com.android.bilipai.tv.TvStartupTiming
 import com.android.bilipai.tv.tvLoadControl
@@ -123,6 +124,8 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         SharedPlaybackSession(context, preferredVideoCodec = playback.codec.ifEmpty { "avc1" },
             mediaFactory = ::tvMediaTransport,
             loadControl = tvLoadControl(context),
+            // BiliPai mobile defaults to continuous progressive audio + video, even with a SegmentBase.
+            useDashSegments = false,
             loadPlayback = { request, refresh ->
                 timing?.requestStarted()
                 loader.load(request, refresh) { stage.value = it }.also { if (it.isSuccess) timing?.dataReady() }
@@ -161,11 +164,19 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     var restoreFocus by remember { mutableStateOf<FocusRequester?>(null) }
 
     val latestCheckpoint by rememberUpdatedState(onCheckpoint)
+    val rebuffer = remember(session) { TvRebufferWindow() }
     DisposableEffect(session, owner) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) {
             session.pause(); session.tick(); latestCheckpoint(session.state.value)
         } }
         val frames = object : androidx.media3.common.Player.Listener {
+            override fun onPositionDiscontinuity(
+                oldPosition: androidx.media3.common.Player.PositionInfo,
+                newPosition: androidx.media3.common.Player.PositionInfo,
+                reason: Int,
+            ) {
+                rebuffer.reset()
+            }
             override fun onRenderedFirstFrame() {
                 timing?.rendered()?.let { android.util.Log.i("BiliPaiTV.Startup", it) }
             }
@@ -204,6 +215,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     LaunchedEffect(session, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val watch = TvBufferWatch()
+            rebuffer.reset()
             launch {
                 while (isActive) {
                     delay(30_000)
@@ -216,10 +228,15 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                 if (++ticks % 10 == 0) session.persistPosition()
                 val snapshot = session.state.value
                 val waiting = snapshot.status == PlaybackStatus.Ready && snapshot.buffering && session.player.playWhenReady
-                if (watch.stalled(android.os.SystemClock.elapsedRealtime(), waiting, snapshot.positionMs, snapshot.bufferedPositionMs)) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val repeated = rebuffer.sample(now, snapshot.playing, waiting,
+                    snapshot.status == PlaybackStatus.Ready && snapshot.firstFrameRendered && session.player.playWhenReady)
+                if (watch.stalled(now, waiting, snapshot.positionMs, snapshot.bufferedPositionMs)) {
                     if (!privacyMode) android.util.Log.w("BiliPaiTV.Playback",
                         "buffer timeout, aheadMs=${snapshot.bufferedPositionMs - snapshot.positionMs}, quality=${snapshot.actualQuality}")
                     session.onBufferTimeout()
+                } else if (repeated) {
+                    session.onBufferTimeout(onlySwitchCdn = true)
                 }
                 delay(500)
             }

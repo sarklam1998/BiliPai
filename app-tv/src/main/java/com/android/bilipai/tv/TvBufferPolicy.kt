@@ -11,15 +11,12 @@ import androidx.media3.exoplayer.LoadControl
 
 /** Keep a forward reserve throughout the video. Retaining old keyframes costs too much on low-RAM TVs. */
 internal data class TvBufferPolicy(val lowRam: Boolean, val cellular: Boolean) {
-    val minMs = if (lowRam) 10_000 else 15_000
-    val maxMs = when {
-        cellular -> if (lowRam) 30_000 else 40_000
-        else -> if (lowRam) 25_000 else 35_000
-    }
-    // Same initial/rebuffer gates as the mobile player. Ethernet uses the Wi-Fi policy.
+    // Mobile's resilient profile keeps the first-frame gate low but refills more before resuming.
+    val minMs = 20_000
+    val maxMs = if (lowRam) 35_000 else 50_000
     val startMs = if (cellular) 1_000 else 700
-    val restartMs = if (cellular) 2_200 else 1_400
-    val bytes = (if (lowRam) 16 else 32) * 1024 * 1024
+    val restartMs = 2_500
+    val bytes = (if (lowRam) 28 else 40) * 1024 * 1024
     val backMs = if (lowRam) 0 else 3_000
 }
 
@@ -56,5 +53,37 @@ internal class TvBufferWatch {
             progress = now
         }
         return now - progress >= 10_000L || now - since >= 20_000L
+    }
+}
+
+/**
+ * Count transitions from real playback to an empty buffer. Polling the same pause, a cold
+ * start or a seek must not look like repeated starvation. Long stalls have their own deadline.
+ */
+internal class TvRebufferWindow {
+    private var armed = false
+    private var count = 0
+    private var firstMs = 0L
+
+    fun reset() {
+        count = 0
+        armed = false
+    }
+
+    fun sample(nowMs: Long, playing: Boolean, waiting: Boolean, active: Boolean): Boolean {
+        if (!active) {
+            reset()
+            return false
+        }
+        if (playing) armed = true
+        if (!armed || !waiting) return false
+        armed = false
+        if (count == 0 || nowMs - firstMs > 30_000L) {
+            firstMs = nowMs
+            count = 0
+        }
+        if (++count < 3) return false
+        reset()
+        return true
     }
 }

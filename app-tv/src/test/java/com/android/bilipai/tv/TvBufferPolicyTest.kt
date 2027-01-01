@@ -10,15 +10,44 @@ class TvBufferPolicyTest {
         for (low in listOf(false, true)) for (mobile in listOf(false, true)) {
             val policy = TvBufferPolicy(low, mobile)
             assertEquals(if (mobile) 1000 else 700, policy.startMs)
-            assertEquals(if (mobile) 2200 else 1400, policy.restartMs)
+            assertEquals(2500, policy.restartMs)
+            assertEquals(20_000, policy.minMs)
+            assertEquals(if (low) 35_000 else 50_000, policy.maxMs)
+            assertEquals((if (low) 28 else 40) * 1024 * 1024, policy.bytes)
             assertTrue(policy.restartMs * 2 < policy.minMs)
             assertTrue(policy.minMs < policy.maxMs)
             assertTrue(policy.backMs <= 3000)
             if (low) {
                 assertEquals(0, policy.backMs)
-                assertEquals(16 * 1024 * 1024, policy.bytes)
             }
         }
+    }
+
+    @Test fun threeShortStallsDespitePlaybackProgressTriggerOneRotation() {
+        val window = TvRebufferWindow()
+        fun poll(time: Long, waiting: Boolean) = window.sample(time, !waiting, waiting, true)
+        assertFalse(poll(0, true))
+        for (n in 1L..3L) {
+            assertFalse(poll(n * 4000, false))
+            assertEquals(n == 3L, poll(n * 4000 + 1500, true))
+            assertFalse(poll(n * 4000 + 2000, true))
+        }
+        assertFalse(poll(16000, false))
+        assertFalse(poll(17500, true))
+    }
+
+    @Test fun coldStartSeekPauseAndWidelySpacedStallsDoNotRotate() {
+        val window = TvRebufferWindow()
+        fun stall(t: Long) {
+            assertFalse(window.sample(t, true, false, true))
+            assertFalse(window.sample(t + 1000, false, true, true))
+        }
+        stall(0); stall(3000)
+        window.reset()
+        assertFalse(window.sample(6000, false, true, true))
+        stall(9000); stall(12000)
+        assertFalse(window.sample(15000, false, false, false))
+        stall(18000); stall(21000); stall(50000)
     }
 
     @Test fun `stagnant loading times out but progress pause or seeking resets the clock`() {

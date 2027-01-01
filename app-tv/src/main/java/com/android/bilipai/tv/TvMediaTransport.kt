@@ -118,11 +118,10 @@ internal fun tvMediaTransport(groups: List<List<String>>): DataSource.Factory {
             .apply { interceptors().add(0, TvCdnInterceptor(groups)) }
             .build()
     }
-    return DataSource.Factory {
-        PlaybackHttpDataSourceFactory.create(
-            mapOf("Referer" to "https://www.bilibili.com/",
-                "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"),
-            okHttpOverride = client,
-        ).createDataSource()
-    }
+    // Match VideoPlaybackUseCase: eligible HTTPS hosts can negotiate HTTP/3. Keep the
+    // track-aware range checks and reconnects when OkHttp is selected or Cronet fails to open.
+    return PlaybackHttpDataSourceFactory.createWithOkHttpFallback(
+        mapOf("Referer" to "https://www.bilibili.com",
+            "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"),
+    ) { client }
 }
