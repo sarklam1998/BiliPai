@@ -370,4 +370,12 @@
     <string name="tv_update_invalid_apk">Package verification failed. Try another update source.</string>
     <string name="tv_update_download_failed">Download failed. Check the network and free space, then retry.</string>
     <string name="tv_skip_mode">Skip mode</string>
+    <string name="tv_search_hot">Trending</string>
+    <string name="tv_search_suggest">Suggestions</string>
+    <string name="tv_search_keyboard">Remote keyboard</string>
+    <string name="tv_search_ime">Press OK in the text field for the system keyboard</string>
+    <string name="tv_search_delete">Delete</string>
+    <string name="tv_search_space">Space</string>
+    <string name="tv_search_recent">Recent searches</string>
+    <string name="tv_search_reset">Clear</string>
 </resources>

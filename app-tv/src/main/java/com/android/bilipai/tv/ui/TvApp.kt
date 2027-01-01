@@ -322,6 +322,16 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
     var managedItem by remember(state.route.key) { mutableStateOf<VideoItem?>(null) }
     var clearConfirm by remember { mutableStateOf(false) }
     var hadMenu by remember { mutableStateOf(false) }
+    val search = state.route.screen == TvScreen.Search
+    var enteringQuery by remember { mutableStateOf(state.query.isBlank()) }
+    BackHandler(enabled = interactive && search && !enteringQuery) { enteringQuery = true }
+    if (search && enteringQuery) {
+        TvSearchInput(state, contentFocus, {
+            model.search(it)
+            enteringQuery = false
+        }, onSuggest = model::querySuggest, navigationFocus = navigationFocus)
+        return
+    }
     var searchFilterDialog by remember(state.route.key) { mutableStateOf<String?>(null) }
     LaunchedEffect(managedItem != null || clearConfirm, interactive) {
         if (managedItem != null || clearConfirm) hadMenu = true
@@ -396,7 +406,7 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                 TvScreen.Following -> stringResource(R.string.tv_screen_following)
                 TvScreen.Followings -> stringResource(R.string.tv_screen_followings)
                 TvScreen.Space -> state.catalog.space?.name ?: state.route.label.ifBlank { stringResource(R.string.tv_screen_space_fallback) }
-                TvScreen.Search -> stringResource(R.string.tv_screen_search)
+                TvScreen.Search -> state.query
                 TvScreen.History -> stringResource(R.string.tv_screen_history)
                 TvScreen.Folders -> stringResource(R.string.tv_screen_folders)
                 TvScreen.Favorites -> state.route.label
@@ -429,8 +439,10 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         }
         if (state.route.screen == TvScreen.Popular) TvPopularFilters(state, model)
         if (state.route.screen == TvScreen.Search) {
-            TvSearchInput(state, contentFocus, model::search, onSuggest = model::querySuggest, navigationFocus = navigationFocus)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvAppButton({ enteringQuery = true }, Modifier.focusRequester(contentFocus)) {
+                    Text(stringResource(R.string.tv_action_search_again))
+                }
                 TvAppButton(onClick = { searchFilterDialog = "order" }) { Text(stringResource(R.string.tv_sort_label_format, state.catalog.searchOrder.tvLocalizedLabel())) }
                 TvAppButton(onClick = { searchFilterDialog = "duration" }) { Text(stringResource(R.string.tv_duration_label_format, state.catalog.searchDuration.tvLocalizedLabel())) }
             }
@@ -443,7 +455,11 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
             }
         }
         if (state.catalog.loading && state.catalog.items.isEmpty() && state.catalog.users.isEmpty() && state.catalog.folders.isEmpty()) {
-            TvStateFeedback(stringResource(R.string.tv_loading), stringResource(R.string.tv_action_back_recommended), { model.navigate(TvRoute(), root = true) }, contentFocus, Modifier.weight(1f))
+            if (search) {
+                LaunchedEffect(interactive) { if (interactive) contentFocus.requestFocus() }
+                TvSkeletonGrid(Modifier.weight(1f), state.gridDensity)
+            } else TvStateFeedback(stringResource(R.string.tv_loading), stringResource(R.string.tv_action_back_recommended),
+                { model.navigate(TvRoute(), root = true) }, contentFocus, Modifier.weight(1f))
         }
         when {
             state.route.screen == TvScreen.Folders && state.catalog.folders.isNotEmpty() -> {
@@ -497,8 +513,9 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
             }
             state.route.screen == TvScreen.Search && !state.catalog.loading && state.catalog.error == null && state.catalog.page > 0 -> TvStateFeedback(
                 stringResource(R.string.tv_search_no_results), stringResource(R.string.tv_action_search_again),
-                { contentFocus.requestFocus() }, remember { FocusRequester() }, Modifier.weight(1f))
-            state.catalog.error != null && state.catalog.items.isEmpty() -> TvStateFeedback(state.catalog.error, stringResource(R.string.tv_action_reload), model::refresh, contentFocus, Modifier.weight(1f))
+                { enteringQuery = true }, remember { FocusRequester() }, Modifier.weight(1f))
+            state.catalog.error != null && state.catalog.items.isEmpty() -> TvStateFeedback(state.catalog.error, stringResource(R.string.tv_action_reload), model::refresh,
+                if (search) remember { FocusRequester() } else contentFocus, Modifier.weight(1f))
         }
     }
 }

@@ -370,4 +370,12 @@
     <string name="tv_update_invalid_apk">安裝套件驗證失敗，請切換更新來源後重試。</string>
     <string name="tv_update_download_failed">下載失敗，請檢查網路和可用空間後重試。</string>
     <string name="tv_skip_mode">略過方式</string>
+    <string name="tv_search_hot">熱門搜尋</string>
+    <string name="tv_search_suggest">相關搜尋</string>
+    <string name="tv_search_keyboard">遙控鍵盤</string>
+    <string name="tv_search_ime">選取輸入框按確認，可使用系統輸入法</string>
+    <string name="tv_search_delete">退格</string>
+    <string name="tv_search_space">空格</string>
+    <string name="tv_search_recent">最近搜尋</string>
+    <string name="tv_search_reset">清空</string>
 </resources>

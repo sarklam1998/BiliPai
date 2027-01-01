@@ -568,7 +568,9 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         val clean = query.trim()
         if (clean.isBlank()) return
         preferences.recordSearch(clean); savedState["query"] = clean
-        mutableState.update { it.copy(query = clean, searchHistory = preferences.searchHistory) }
+        suggestJob?.cancel()
+        mutableState.update { it.copy(query = clean, searchHistory = preferences.searchHistory, suggest = emptyList(),
+            catalog = TvCatalogState(searchOrder = it.catalog.searchOrder, searchDuration = it.catalog.searchDuration)) }
         loadCatalog(reset = true)
     }
 
@@ -1159,13 +1161,15 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         loadCatalog(reset = true)
     }
 
-    /** 搜索联想：防抖由调用方负责，这里取消上一请求避免乱序回写。 */
+    /** Cancel pending suggestions as soon as the user edits the text. */
     private var suggestJob: Job? = null
     fun querySuggest(keyword: String) {
         suggestJob?.cancel()
         val clean = keyword.trim()
         if (clean.isBlank()) { mutableState.update { it.copy(suggest = emptyList()) }; return }
+        mutableState.update { it.copy(suggest = emptyList()) }
         suggestJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(300)
             val result = SearchRepository.getSuggest(clean).getOrNull().orEmpty()
                 .map { tag -> tag.value.ifBlank { tag.term }.ifBlank { tag.name } }
                 .filter { it.isNotBlank() }.distinct().take(8)
