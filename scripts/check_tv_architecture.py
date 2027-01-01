@@ -39,19 +39,22 @@ manifest = ET.parse(ROOT / 'app-tv/src/main/AndroidManifest.xml').getroot()
 application = manifest.find('application')
 require(application is not None, 'Missing TV application')
 require(application.get(ANDROID + 'allowBackup') == 'false', 'Session backups must remain disabled')
-def require_png(resource, density, dimensions, color_type=2):
-    path = ROOT / 'app-tv/src/main/res' / ('drawable-' + density) / ('tv_' + resource + '.png')
+
+
+def require_png(path, dimensions, color_type=2):
     data = path.read_bytes()[:26] if path.is_file() else b''
     require(data.startswith(b'\x89PNG\r\n\x1a\n') and len(data) == 26 and
             struct.unpack('>II', data[16:24]) == dimensions and data[25] == color_type,
             f'Expected {dimensions} PNG (colour type {color_type}) at {path}')
 
 
+res = ROOT / 'app-tv/src/main/res'
 for resource, dimensions in {'banner': (160, 90), 'icon': (90, 90)}.items():
     for density, factor in [('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), ('xxxhdpi', 4)]:
-        require_png(resource, density, tuple(int(n * factor) for n in dimensions))
-require_png('launcher', 'xhdpi', (1024, 1024))
-require_png('round', 'nodpi', (96, 96), color_type=6)
+        require_png(res / ('drawable-' + density) / ('tv_' + resource + '.png'),
+                    tuple(int(n * factor) for n in dimensions))
+require_png(res / 'drawable-xhdpi/tv_launcher.png', (1024, 1024))
+require_png(res / 'drawable-nodpi/tv_round.png', (96, 96), color_type=6)
 banner = application.get(ANDROID + 'banner')
 require(banner == '@drawable/tv_banner', 'Missing TV banner')
 require(application.get(ANDROID + 'icon') == '@drawable/tv_launcher', 'Missing opaque launcher icon')
@@ -75,6 +78,10 @@ if launchers:
     require(activity.get(ANDROID + 'banner') == banner, 'TV launcher must declare its banner')
     require(activity.get(ANDROID + 'icon') is None, 'Activity must inherit the TV application icon')
     require(activity.get(ANDROID + 'screenOrientation') == 'landscape', 'TV must start in landscape')
+    tcl = [tag for tag in activity.findall('meta-data') if tag.get(ANDROID + 'name') == 'beidouui_icon']
+    require(len(tcl) == 1 and tcl[0].get(ANDROID + 'value') == 'tcl_launcher_card.png',
+            'TCL artwork must be declared by file name on the launcher activity')
+    require_png(ROOT / 'app-tv/src/main/assets/tcl_launcher_card.png', (1224, 784))
 features = {feature.get(ANDROID + 'name'): feature.get(ANDROID + 'required', 'true') for feature in manifest.findall('uses-feature')}
 for feature in ('android.hardware.touchscreen', 'android.hardware.camera', 'android.software.leanback'):
     require(features.get(feature) == 'false', 'Unsupported required hardware: ' + feature)

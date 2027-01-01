@@ -43,6 +43,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- TCL reads the file name relative to the root of assets. -->
+            <meta-data
+                android:name="beidouui_icon"
+                android:value="tcl_launcher_card.png" />
         </activity>
     </application>
 </manifest>
