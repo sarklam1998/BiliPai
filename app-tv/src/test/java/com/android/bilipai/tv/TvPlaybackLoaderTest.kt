@@ -35,6 +35,15 @@ class TvPlaybackLoaderTest {
         { _, cid, _, _ -> calls.add(cid); streams(cid) },
         { _, _ -> reads++; progress() }, { 0L })
 
+    @Test fun diagnosticsFollowTheRealRequestAndResumePath() = runTest {
+        val stages = mutableListOf<TvLoadStage>()
+        loader(progress = { delay(350); null }).load(request, false) { stages.add(it) }.getOrThrow()
+        assertEquals(listOf(TvLoadStage.Parallel, TvLoadStage.Stream, TvLoadStage.Position, TvLoadStage.Prepare), stages)
+        stages.clear()
+        loader().load(request.copy(cid = 0, startPositionMs = 5_000), false) { stages.add(it) }.getOrThrow()
+        assertEquals(listOf(TvLoadStage.Detail, TvLoadStage.Stream, TvLoadStage.Prepare), stages)
+    }
+
     @Test fun `known part overlaps detail streams and resume instead of adding three delays`() = runTest {
         val loaded = loader().load(request, false).getOrThrow()
         assertEquals(400L, currentTime)

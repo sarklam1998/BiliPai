@@ -104,7 +104,9 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                 sponsorOptions = state.plugins.activeSponsor,
                 blockedDanmaku = if (state.plugins.danmakuFilter) state.filters.danmaku else "", playback = state.playback, onPlayback = viewModel::updatePlayback, onToggleDanmaku = viewModel::toggleDanmaku,
                 danmakuSettings = state.danmakuSettings, onUpdateDanmakuSettings = viewModel::updateDanmakuSettings,
+                liked = state.liked, prepareActions = viewModel::preparePlayerActions, onAction = viewModel::playerAction,
                 onDetail = viewModel::showPlaybackDetail, onCheckpoint = viewModel::checkpointPlayback, onBack = viewModel::finishPlayback, onLogin = { viewModel.requestLogin("player", it) }) }
+            ActionFeedback(state, viewModel)
         }
         return
     }
@@ -152,7 +154,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
             }
         }) {
         TvAmbientBackdrop(when (state.route.screen) {
-            TvScreen.Detail -> state.detail?.pic
+            TvScreen.Detail, TvScreen.Comments -> state.detail?.pic
             else -> null
         })
         Crossfade(targetState = state.route.key,
@@ -200,13 +202,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                 }
             }
         }
-        val notice = state.notice
-        TvVisibility(notice != null, Modifier.align(Alignment.TopEnd).padding(32.dp).widthIn(max = 360.dp)) {
-            Text(notice ?: "", style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.tvPanel(TvUiTokens.shape(ContainerLevel.Card)).padding(16.dp))
-        }
-        state.favoriteFolders?.let { TvFavoriteDialog(it, state.actionBusy, state.favoriteSaved, viewModel::saveFavorites,
-            onDismiss = viewModel::dismissFavorites) }
+        ActionFeedback(state, viewModel)
         TvSideRail(
             visible = railHasFocus,
             pinned = state.route.screen in listOf(TvScreen.Home, TvScreen.Search) || homeSections.any { it.first == state.route.screen },
@@ -312,9 +308,9 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
     if (search && enteringQuery) {
         Box(Modifier.fillMaxSize().padding(start = compactRailWidth)) {
             TvSearchInput(state, contentFocus, {
-            model.search(it)
-            enteringQuery = false
-        }, onSuggest = model::querySuggest, navigationFocus = navigationFocus,
+                model.search(it)
+                enteringQuery = false
+            }, onSuggest = model::querySuggest, navigationFocus = navigationFocus,
                 onDelete = model::deleteSearchHistory, onClear = model::clearSearchHistory)
         }
         return
@@ -532,4 +528,16 @@ internal fun FocusButton(label: String, onClick: () -> Unit, requester: FocusReq
     val interactive = LocalTvInteractive.current
     LaunchedEffect(requester, interactive) { if (interactive) requester.requestFocus() }
     TvAppButton(onClick, modifier.focusRequester(requester)) { Text(label) }
+}
+
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ActionFeedback(state: TvUiState, viewModel: TvAppViewModel) {
+    val notice = state.notice
+    TvVisibility(notice != null, Modifier.align(Alignment.TopEnd).padding(32.dp).widthIn(max = 360.dp)) {
+        Text(notice ?: "", style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.tvPanel(TvUiTokens.shape(ContainerLevel.Card)).padding(16.dp))
+    }
+    state.favoriteFolders?.let { TvFavoriteDialog(it, state.actionBusy, state.favoriteSaved, viewModel::saveFavorites,
+        onDismiss = viewModel::dismissFavorites) }
 }

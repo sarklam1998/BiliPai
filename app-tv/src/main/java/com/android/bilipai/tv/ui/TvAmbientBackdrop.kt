@@ -22,11 +22,7 @@ import coil3.request.ImageRequest
 
 private fun httpsUrl(raw: String): String = if (raw.startsWith("//")) "https:$raw" else raw
 
-/**
- * 全页氛围背景：取当前轮播封面做高斯模糊铺底（Apple TV 式环境光）。
- * 以极小尺寸请求原图再拉伸，低版本系统没有 RenderEffect 时拉伸插值本身就是柔和的，
- * API 31+ 叠加 blur 获得真正的高斯效果；上盖深色渐变保证前景对比度。
- */
+/** Sample a small cover for the optional detail backdrop. API 31+ also supports blur. */
 @Composable
 internal fun TvAmbientBackdrop(imageUrl: String?, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(TvMediaColors.Base)) {
@@ -57,7 +53,6 @@ private fun AmbientImage(url: String, context: android.content.Context, modifier
         model = model,
         contentDescription = null,
         error = androidx.compose.ui.graphics.painter.ColorPainter(TvMediaColors.Base),
-        // 与 hero 同为 FillWidth + 顶对齐:两份图层逐像素对位,hero 渐隐处无缝衔接
         contentScale = ContentScale.FillWidth,
         alignment = Alignment.TopStart,
         modifier = modifier.blur(48.dp),

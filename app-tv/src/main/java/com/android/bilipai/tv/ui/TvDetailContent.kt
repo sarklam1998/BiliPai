@@ -76,7 +76,7 @@ internal fun TvDetailContent(
         return
     }
     val interactive = LocalTvInteractive.current
-    var expanded by rememberSaveable(info.bvid) { mutableStateOf(false) }
+    var expanded by rememberSaveable(info.bvid) { mutableStateOf(state.playback.expandDescription) }
     var focusedAction by rememberSaveable(info.bvid) { mutableStateOf("play") }
     var coinDialog by rememberSaveable(info.bvid) { mutableStateOf(false) }
     var seasonDialog by rememberSaveable(info.bvid) { mutableStateOf(false) }

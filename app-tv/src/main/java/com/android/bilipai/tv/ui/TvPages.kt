@@ -229,6 +229,9 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
                 TvSetting(R.string.tv_setting_dm, hint = R.string.tv_setting_dm_hint, checked = state.danmakuEnabled, onClick = onDanmaku)
                 TvSetting(R.string.tv_seek_preview, checked = options.seekPreview) { onPlayback(options.copy(seekPreview = !options.seekPreview)) }
                 TvSetting(R.string.tv_mini_progress, checked = options.miniProgress) { onPlayback(options.copy(miniProgress = !options.miniProgress)) }
+                TvSetting(R.string.tv_player_interact_setting, checked = options.showActions) {
+                    onPlayback(options.copy(showActions = !options.showActions))
+                }
                 TvSetting(R.string.tv_clock, checked = options.clock) { onPlayback(options.copy(clock = !options.clock)) }
                 val insight = insightChoices()
                 TvSetting(R.string.tv_menu_debug, hint = R.string.tv_insight_hint, value = insight.toMap()[options.insight]) {
@@ -247,11 +250,20 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
             SettingSection.Visual -> {
                 TvSetting(R.string.tv_settings_language_label, value = currentLanguageLabel) { languageDialog = true }
                 val options = state.playback
+                TvSetting(R.string.tv_expand_description, checked = options.expandDescription) {
+                    onPlayback(options.copy(expandDescription = !options.expandDescription))
+                }
                 TvSetting(R.string.tv_show_related, checked = options.showRelated) {
                     onPlayback(options.copy(showRelated = !options.showRelated))
                 }
                 TvSetting(R.string.tv_show_comment_count, checked = options.showCommentCount) {
                     onPlayback(options.copy(showCommentCount = !options.showCommentCount))
+                }
+                TvSetting(R.string.tv_comment_ip, checked = options.commentLocation) {
+                    onPlayback(options.copy(commentLocation = !options.commentLocation))
+                }
+                TvSetting(R.string.tv_comment_time, checked = options.detailedTime) {
+                    onPlayback(options.copy(detailedTime = !options.detailedTime))
                 }
                 TvSetting(R.string.tv_region_manage) { manageRegions = true }
                 if (manageRegions) TvRegionManager(state.regions, onRegions) { manageRegions = false }

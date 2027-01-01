@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.android.bilipai.tv.TvReplyTarget
+import com.android.bilipai.tv.TvPlaybackOptions
 import com.android.bilipai.tv.replyTarget
 import com.android.bilipai.tv.R
 import android.view.KeyEvent
@@ -115,7 +116,7 @@ internal fun TvCommentsContent(
         Column(Modifier.width(panel).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (thread != null) {
-                TvSubRepliesPanel(thread, requester, model::loadMoreSubReplies, { model.openSubReplies(thread.root) },
+                TvSubRepliesPanel(thread, state.playback, requester, model::loadMoreSubReplies, { model.openSubReplies(thread.root) },
                     model::closeSubReplies, { pictureViewer = it }, { actions = it })
             } else {
                 val context = androidx.compose.ui.platform.LocalContext.current
@@ -134,7 +135,7 @@ internal fun TvCommentsContent(
                 Text(stringResource(R.string.tv_comment_more_hint), style = MaterialTheme.typography.labelMedium)
                 val retry = remember { FocusRequester() }
                 when {
-                    comments.items.isNotEmpty() -> TvCommentList(comments, model,
+                    comments.items.isNotEmpty() -> TvCommentList(comments, state.playback, model,
                         onOpenPictures = { pictureViewer = it }, onActions = { actions = it }, modifier = Modifier.weight(1f))
                     comments.loading -> {
                         Text(stringResource(R.string.tv_loading))
@@ -179,7 +180,7 @@ internal fun TvCommentsContent(
 }
 
 @Composable
-private fun TvCommentList(comments: TvCommentsState, model: TvAppViewModel,
+private fun TvCommentList(comments: TvCommentsState, options: TvPlaybackOptions, model: TvAppViewModel,
     onOpenPictures: (List<ReplyPicture>) -> Unit, onActions: (ReplyItem) -> Unit, modifier: Modifier = Modifier) {
     val interactive = LocalTvInteractive.current
     val listState = rememberLazyListState()
@@ -190,7 +191,7 @@ private fun TvCommentList(comments: TvCommentsState, model: TvAppViewModel,
         0,
     )
     // 再次进入时先恢复滚动位置；行内请求焦点由 restoreFocus 行自己完成。
-    LaunchedEffect(listState, interactive) {
+    LaunchedEffect(listState, interactive, comments.items.firstOrNull()?.rpid) {
         if (!interactive) return@LaunchedEffect
         val target = restoreIndex ?: return@LaunchedEffect
         if (comments.focusedRpid != null && target > 0) {
@@ -204,7 +205,7 @@ private fun TvCommentList(comments: TvCommentsState, model: TvAppViewModel,
         verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Medium)) {
         itemsIndexed(comments.items, key = { _, reply -> reply.rpid }, contentType = { _, _ -> "tv_comment" }) { index, reply ->
             TvCommentRow(
-                reply = reply,
+                reply = reply, options = options,
                 initialFocus = comments.focusedRpid == null && index == 0,
                 restoreFocus = comments.focusedRpid != null && index == restoreIndex,
                 onActions = { onActions(reply) },
@@ -246,6 +247,7 @@ private fun TvCommentList(comments: TvCommentsState, model: TvAppViewModel,
 @Composable
 private fun TvCommentRow(
     reply: ReplyItem,
+    options: TvPlaybackOptions,
     initialFocus: Boolean,
     restoreFocus: Boolean,
     onActions: () -> Unit,
@@ -281,18 +283,10 @@ private fun TvCommentRow(
     ) {
         Column(Modifier.fillMaxWidth().padding(TvUiTokens.cardPadding),
             verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Small)) {
-            TvCommentBody(reply, expanded = expanded, onOverflowChanged = { textOverflowed = it })
-            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacingTokens.Large),
+            TvCommentBody(reply, options, expanded = expanded, onOverflowChanged = { textOverflowed = it })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 val context = androidx.compose.ui.platform.LocalContext.current
-                val location = reply.replyControl?.location.orEmpty()
-                val meta = listOf(
-                    tvFormatCommentTime(context, reply.ctime),
-                    location.takeIf { it.isNotBlank() },
-                    "Lv${reply.member.levelInfo.currentLevel}".takeIf { reply.member.levelInfo.currentLevel > 0 },
-                ).filterNotNull().joinToString(" · ")
-                Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (reply.replyControl?.isUpTop == true) {
                     Text(stringResource(R.string.tv_comment_up_pinned), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
@@ -321,6 +315,7 @@ private fun TvCommentRow(
 @Composable
 private fun TvCommentBody(
     reply: ReplyItem,
+    options: TvPlaybackOptions,
     compact: Boolean = false,
     expanded: Boolean = true,
     onOverflowChanged: (Boolean) -> Unit = {},
@@ -339,6 +334,14 @@ private fun TvCommentBody(
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val meta = listOfNotNull(
+                tvFormatCommentTime(context, reply.ctime, detailed = options.detailedTime).takeIf { it.isNotBlank() },
+                reply.replyControl?.location?.takeIf { options.commentLocation && it.isNotBlank() },
+                "Lv${reply.member.levelInfo.currentLevel}".takeIf { reply.member.levelInfo.currentLevel > 0 },
+            )
+            if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             TvCommentRichText(reply, expanded = expanded, onOverflowChanged = onOverflowChanged)
             if (!compact) TvCommentPictures(reply.content.pictures.orEmpty())
         }
@@ -442,7 +445,7 @@ private fun TvCommentPictures(pictures: List<ReplyPicture>) {
 /** 楼中楼面板：根评论置顶完整展示，回复分页追加；关闭后由评论页恢复原行焦点。 */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.TvSubRepliesPanel(
-    sub: TvSubRepliesState, requester: FocusRequester, onLoadMore: () -> Unit, onRetry: () -> Unit,
+    sub: TvSubRepliesState, options: TvPlaybackOptions, requester: FocusRequester, onLoadMore: () -> Unit, onRetry: () -> Unit,
     onDismiss: () -> Unit, onOpenPictures: (List<ReplyPicture>) -> Unit, onActions: (ReplyItem) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -459,7 +462,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.TvSubRepliesPanel(
                 if (pictures.isNotEmpty()) onOpenPictures(pictures) else onActions(item)
             }, onLongClick = { onActions(item) }, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(8.dp)) {
-                    TvCommentBody(item, compact = index > 0)
+                    TvCommentBody(item, options, compact = index > 0)
                     Text(stringResource(R.string.tv_comment_likes_count, tvFormatStat(context, item.like.toLong())),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (item.action == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.geometry.Size
 import com.android.bilipai.tv.TvPlaybackOptions
 import com.android.bilipai.tv.TvLoadStage
+import com.android.bilipai.tv.TvInteraction
+import com.android.purebilibili.data.model.response.ViewInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.android.bilipai.tv.tvMediaTransport
 import com.android.bilipai.tv.TvBufferWatch
@@ -52,6 +54,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -108,6 +111,8 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     sponsorOptions: com.android.bilipai.tv.TvSponsorOptions? = null,
     blockedDanmaku: String, playback: TvPlaybackOptions, onPlayback: (TvPlaybackOptions) -> Unit, onToggleDanmaku: () -> Unit,
     danmakuSettings: TvDanmakuSettings = TvDanmakuSettings(), onUpdateDanmakuSettings: (TvDanmakuSettings) -> Unit = {},
+    liked: Boolean?, prepareActions: (ViewInfo) -> Unit,
+    onAction: (SharedPlaybackState, TvInteraction) -> Unit,
     onDetail: (SharedPlaybackState) -> Unit,
     onCheckpoint: (SharedPlaybackState) -> Unit, onBack: (SharedPlaybackState) -> Unit, onLogin: (SharedPlaybackState) -> Unit = {}) {
     val context = LocalContext.current
@@ -151,6 +156,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     val danmakuFocus = remember { FocusRequester() }
     val speedFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
+    val interactionFocus = remember { FocusRequester() }
     val episodesFocus = remember { FocusRequester() }
     var restoreFocus by remember { mutableStateOf<FocusRequester?>(null) }
 
@@ -515,6 +521,13 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                     }
                     PlaybackAction(stringResource(R.string.tv_video_details), Modifier.testTag("tv-player-detail"),
                         Icons.Outlined.Info, onClick = ::showDetail)
+                    if (playback.showActions) PlaybackAction(stringResource(R.string.tv_player_interact),
+                        Modifier.focusRequester(interactionFocus).testTag("tv-player-actions"), enabled = state.info != null) {
+                        state.info?.let {
+                            prepareActions(it)
+                            openPanel(PlayerDialog.Actions, interactionFocus)
+                        }
+                    }
                     val qualityLabel = state.qualities.firstOrNull { it.first == state.actualQuality }?.second
                         ?: stringResource(R.string.tv_quality_auto)
                     PlaybackAction(qualityLabel, Modifier.focusRequester(qualityFocus).testTag("tv-player-quality"),
@@ -547,6 +560,33 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         closePanel()
     }
     val panel = dialog ?: return
+    if (panel == PlayerDialog.Actions) {
+        var confirmingCoin by remember { mutableStateOf(false) }
+        val actions = if (confirmingCoin) listOf(
+            TvInteraction.Coin to stringResource(R.string.tv_coin_one),
+            TvInteraction.CoinWithLike to stringResource(R.string.tv_coin_two_with_like),
+        ) else listOf(
+            TvInteraction.Comments to stringResource(R.string.tv_comments_title),
+            TvInteraction.Like to stringResource(if (liked == true) R.string.tv_unlike else R.string.tv_action_like),
+            TvInteraction.Coin to stringResource(R.string.tv_action_coin),
+            TvInteraction.Favorite to stringResource(R.string.tv_action_favorite),
+            TvInteraction.Later to stringResource(R.string.tv_action_watch_later),
+        )
+        key(confirmingCoin) {
+            TvPlayerPanel(stringResource(if (confirmingCoin) R.string.tv_action_coin else R.string.tv_player_interact),
+                actions, onDismiss = { if (confirmingCoin) confirmingCoin = false else closePanel() }, onChoose = { choice ->
+                    if (choice == TvInteraction.Coin && !confirmingCoin) confirmingCoin = true
+                    else {
+                        session.tick()
+                        val snapshot = session.state.value.copy(playing = session.requestedPlaying,
+                            speed = session.player.playbackParameters.speed)
+                        closePanel()
+                        onAction(snapshot, choice)
+                    }
+                })
+        }
+        return
+    }
     if (panel == PlayerDialog.Episodes) {
         TvPlayerPanel(stringResource(R.string.tv_section_episodes), pages.map { it.cid to "P${it.page} · ${it.part}" },
             onDismiss = ::closePanel, onChoose = {

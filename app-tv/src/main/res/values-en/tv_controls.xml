@@ -14,7 +14,7 @@
     <string name="tv_setting_blur">Blur</string>
     <string name="tv_setting_motion">Reduce motion</string>
     <string name="tv_setting_colors">Dynamic colors</string>
-    <string name="tv_setting_history">Pause watch history</string>
+    <string name="tv_setting_history">Pause watch reporting and search history</string>
     <string name="tv_setting_device">Device information</string>
     <string name="tv_setting_version">App version</string>
     <string name="tv_setting_default_speed_hint">Initial playback speed</string>
@@ -99,4 +99,9 @@
     <string name="tv_empty_message">Enter a message</string>
     <string name="tv_jump_creator">View creator</string>
     <string name="tv_subscribed_folders">Subscribed folders and collections</string>
+    <string name="tv_player_interact">Interact</string>
+    <string name="tv_player_interact_setting">Show actions in full screen</string>
+    <string name="tv_expand_description">Expand the description by default</string>
+    <string name="tv_comment_ip">Show comment IP location</string>
+    <string name="tv_comment_time">Full comment timestamp</string>
 </resources>

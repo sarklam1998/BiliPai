@@ -61,6 +61,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+internal enum class TvInteraction { Comments, Like, Coin, CoinWithLike, Favorite, Later }
+
+internal fun TvRoute.withPlayerPosition(snapshot: SharedPlaybackState): TvRoute {
+    val info = snapshot.info ?: return this
+    return copy(cid = info.cid, startPositionMs = snapshot.positionMs, paused = !snapshot.playing, speed = snapshot.speed)
+}
+
 @Serializable
 enum class TvScreen { Home, Popular, Region, Following, Followings, Space, Search, History, Folders, Favorites, WatchLater, Settings, Login, Detail, Player, Comments }
 
@@ -472,7 +479,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 val data = CommentRepository.getCommentsForSubject(
                     oid = route.aid, type = 1, page = page, ps = 20, mode = sortMode,
                     paginationOffset = if (reset) null else previous.nextOffset.ifBlank { null },
-                    fallbackOnMissingLocation = true,
+                    fallbackOnMissingLocation = state.value.playback.commentLocation,
                 ).getOrThrow()
                 if (ticket != revision) return@launch
                 val topLevel = data.replies.orEmpty()
@@ -603,10 +610,45 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 ) else item
             }))
         }
+        if (state.value.privacyMode) return
         viewModelScope.launch {
             if (!TokenManager.sessDataCache.isNullOrBlank()) HistoryRepository.reportPlayback(
                 info.bvid, info.cid, snapshot.positionMs / 1000, snapshot.realPlayedMs / 1000,
                 snapshot.startTsSec, info.aid)
+        }
+    }
+
+    // These actions share the detail screen's account checks, feedback and repositories.
+    // Resolve the existing like only on demand so it cannot compete with the first frame.
+    fun preparePlayerActions(info: ViewInfo) {
+        if (state.value.route.screen != TvScreen.Player) return
+        val same = state.value.detail?.aid == info.aid
+        mutableState.update { it.copy(detail = info, liked = if (same) it.liked else null) }
+        if (state.value.liked != null || TokenManager.sessDataCache.isNullOrBlank()) return
+        val ticket = revision
+        viewModelScope.launch { loadDetailActions(info, ticket) }
+    }
+
+    internal fun playerAction(snapshot: SharedPlaybackState, choice: TvInteraction) {
+        val info = snapshot.info ?: return
+        val route = state.value.route
+        if (route.screen != TvScreen.Player || state.value.actionBusy || state.value.favoriteLoading) return
+        if (state.value.detail?.aid != info.aid) return
+        if (choice != TvInteraction.Comments && TokenManager.sessDataCache.isNullOrBlank()) {
+            requestLogin("player", snapshot)
+            return
+        }
+        when (choice) {
+            TvInteraction.Like -> toggleLike()
+            TvInteraction.Coin -> coin(1, false)
+            TvInteraction.CoinWithLike -> coin(2, true)
+            TvInteraction.Favorite -> chooseFavorites()
+            TvInteraction.Later -> addWatchLater()
+            TvInteraction.Comments -> {
+                checkpointPlayback(snapshot)
+                stack[stack.lastIndex] = route.withPlayerPosition(snapshot)
+                openComments()
+            }
         }
     }
 
@@ -696,8 +738,10 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     fun search(query: String) {
         val clean = query.trim()
         if (clean.isBlank()) return
-        if (!state.value.privacyMode) preferences.recordSearch(clean)
-        savedState["query"] = clean
+        if (!state.value.privacyMode) {
+            preferences.recordSearch(clean)
+            savedState["query"] = clean
+        } else savedState.remove<String>("query")
         suggestJob?.cancel()
         mutableState.update { it.copy(query = clean, searchHistory = preferences.searchHistory, suggest = emptyList(),
             catalog = TvCatalogState(searchOrder = it.catalog.searchOrder, searchDuration = it.catalog.searchDuration)) }
@@ -966,6 +1010,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                     if (previousMid != account?.mid) {
                         catalogs.clear()
                         details.clear()
+                        commentsStates.clear()
                         playbackLoader.clear()
                         val screen = state.value.route.screen
                         if (screen.isCatalog) loadCatalog(reset = true)
@@ -1055,10 +1100,9 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         if (mutableState.value.route.screen == TvScreen.Login) return
         pendingAction = action; pendingOwner = TokenManager.midCache
         savedState["pendingAction"] = action; savedState["pendingOwner"] = pendingOwner
-        snapshot?.info?.let { info ->
+        if (snapshot?.info != null) {
             checkpointPlayback(snapshot)
-            stack[stack.lastIndex] = mutableState.value.route.copy(cid = info.cid,
-                startPositionMs = snapshot.positionMs, paused = !snapshot.playing, speed = snapshot.speed)
+            stack[stack.lastIndex] = state.value.route.withPlayerPosition(snapshot)
         }
         navigate(TvRoute(TvScreen.Login))
     }
@@ -1069,7 +1113,9 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     private suspend fun loadDetailActions(info: ViewInfo, ticket: Long) {
         if (TokenManager.sessDataCache.isNullOrBlank()) return
         val liked = UserActionRepository.liked(info.aid).getOrNull()
-        if (ticket == revision) mutableState.update { it.copy(liked = liked) }
+        if (ticket == revision && state.value.detail?.aid == info.aid && state.value.liked == null) {
+            mutableState.update { it.copy(liked = liked) }
+        }
     }
     fun refreshContinueWatching() {
         continueJob?.cancel()
@@ -1095,7 +1141,10 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 val result = operation()
                 if (mid != TokenManager.midCache) return@launch
                 result.fold(onSuccess = {
-                    catalogs.entries.removeAll { entry -> !entry.key.startsWith("Home:") && !entry.key.startsWith("Search:") }
+                    if (identity == "manage") {
+                        catalogs.entries.removeAll { it.key.startsWith("WatchLater:") || it.key.startsWith("Favorites:") ||
+                            it.key.startsWith("Folders:") || it.key.startsWith("History:") }
+                    }
                     if (mutableState.value.route.key == routeKey) success()
                 }, onFailure = { error ->
                     if (mutableState.value.route.key != routeKey) return@fold
@@ -1297,7 +1346,11 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     fun updateQuality(value: Int) { preferences.quality = value; mutableState.update { it.copy(quality = value) } }
     fun toggleAutoContinue() { preferences.autoContinue = !preferences.autoContinue; mutableState.update { it.copy(autoContinue = preferences.autoContinue) } }
     fun toggleDanmaku() { preferences.danmakuEnabled = !preferences.danmakuEnabled; mutableState.update { it.copy(danmakuEnabled = preferences.danmakuEnabled) } }
-    fun togglePrivacy() { preferences.privacyMode = !preferences.privacyMode; mutableState.update { it.copy(privacyMode = preferences.privacyMode) } }
+    fun togglePrivacy() {
+        preferences.privacyMode = !preferences.privacyMode
+        if (preferences.privacyMode) savedState.remove<String>("query")
+        mutableState.update { it.copy(privacyMode = preferences.privacyMode) }
+    }
     fun updateAppLanguage(tag: String) {
         preferences.appLanguage = tag
         mutableState.update { it.copy(appLanguage = tag) }
@@ -1316,6 +1369,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     fun coin(count: Int, alsoLike: Boolean) {
         val info = mutableState.value.detail ?: return
         action("coin", { UserActionRepository.coin(info.aid, count, alsoLike) }) {
+            if (alsoLike) mutableState.update { it.copy(liked = true) }
             feedback(str(R.string.tv_feedback_coined))
         }
     }

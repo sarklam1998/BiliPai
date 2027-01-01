@@ -14,7 +14,7 @@
     <string name="tv_setting_blur">模糊效果</string>
     <string name="tv_setting_motion">減少動畫</string>
     <string name="tv_setting_colors">動態取色</string>
-    <string name="tv_setting_history">暫停回報觀看記錄</string>
+    <string name="tv_setting_history">暫停觀看回報和搜尋記錄</string>
     <string name="tv_setting_device">裝置資訊</string>
     <string name="tv_setting_version">應用程式版本</string>
     <string name="tv_setting_default_speed_hint">開啟影片時使用的播放速度</string>
@@ -99,4 +99,9 @@
     <string name="tv_empty_message">請輸入內容</string>
     <string name="tv_jump_creator">查看 UP 主</string>
     <string name="tv_subscribed_folders">訂閱的收藏夾與合集</string>
+    <string name="tv_player_interact">互動</string>
+    <string name="tv_player_interact_setting">全螢幕顯示互動按鈕</string>
+    <string name="tv_expand_description">預設展開影片簡介</string>
+    <string name="tv_comment_ip">顯示留言 IP 所在地</string>
+    <string name="tv_comment_time">完整留言時間</string>
 </resources>

@@ -34,7 +34,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.tv.material3.*
 import com.android.bilipai.tv.R
 
-internal enum class PlayerDialog { Settings, Quality, Speed, Episodes, Danmaku }
+internal enum class PlayerDialog { Settings, Quality, Speed, Episodes, Danmaku, Actions }
 
 internal enum class TvMenuDepth {
     Categories, Options, Values;

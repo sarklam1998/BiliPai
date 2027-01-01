@@ -96,8 +96,10 @@ internal fun tvFormatCommentTime(
     timestampSeconds: Long,
     nowMs: Long = System.currentTimeMillis(),
     zoneId: ZoneId = ZoneId.systemDefault(),
+    detailed: Boolean = false,
 ): String {
     if (timestampSeconds <= 0L) return ""
+    if (detailed) return detailedCommentTime(timestampSeconds, zoneId)
     val locale = resolveTvLocale(context)
     val published = Instant.ofEpochSecond(timestampSeconds).atZone(zoneId)
     val now = Instant.ofEpochMilli(nowMs).atZone(zoneId)
@@ -121,3 +123,8 @@ internal fun tvFormatCommentTime(
     val pattern = if (published.year == now.year) "MM-dd" else "yyyy-MM-dd"
     return DateTimeFormatter.ofPattern(pattern, locale).format(published)
 }
+
+private val commentTimestamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)
+
+internal fun detailedCommentTime(seconds: Long, zoneId: ZoneId): String =
+    commentTimestamp.format(Instant.ofEpochSecond(seconds).atZone(zoneId))
