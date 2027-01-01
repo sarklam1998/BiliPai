@@ -104,4 +104,7 @@
     <string name="tv_expand_description">預設展開影片簡介</string>
     <string name="tv_comment_ip">顯示留言 IP 所在地</string>
     <string name="tv_comment_time">完整留言時間</string>
+    <string name="tv_diag_decoder">解碼器</string>
+    <string name="tv_diag_bitrate">視訊位元率</string>
+    <string name="tv_diag_receive">影音接收</string>
 </resources>

@@ -15,6 +15,7 @@ import com.android.bilipai.tv.TvLoadStage
 import com.android.bilipai.tv.TvInteraction
 import com.android.purebilibili.data.model.response.ViewInfo
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.android.bilipai.tv.TvMediaMeter
 import com.android.bilipai.tv.tvMediaTransport
 import com.android.bilipai.tv.TvBufferWatch
 import com.android.bilipai.tv.TvRebufferWindow
@@ -120,9 +121,10 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     val owner = LocalLifecycleOwner.current
     val timing = remember { if (privacyMode) null else TvStartupTiming(enteredMs, android.os.SystemClock::elapsedRealtime) }
     val stage = remember { MutableStateFlow(TvLoadStage.Detail) }
+    val meter = remember { TvMediaMeter() }
     val session = remember {
         SharedPlaybackSession(context, preferHardware = true, preferredVideoCodec = "hev1",
-            mediaFactory = ::tvMediaTransport,
+            mediaFactory = { tvMediaTransport(it, meter) },
             loadControl = tvLoadControl(context),
             // BiliPai mobile defaults to continuous progressive audio + video, even with a SegmentBase.
             useDashSegments = false,
@@ -229,6 +231,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                 val snapshot = session.state.value
                 val waiting = snapshot.status == PlaybackStatus.Ready && snapshot.buffering && session.player.playWhenReady
                 val now = android.os.SystemClock.elapsedRealtime()
+                meter.sample(now, session.player.isLoading)
                 val repeated = rebuffer.sample(now, snapshot.playing, waiting,
                     snapshot.status == PlaybackStatus.Ready && snapshot.firstFrameRendered && session.player.playWhenReady)
                 if (watch.stalled(now, waiting, snapshot.positionMs, snapshot.bufferedPositionMs)) {
@@ -564,7 +567,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
             }
         }
         if (dialog == null && pendingSeek == null) {
-            TvPlayerDiagnostics(session, state, stage, playback.insight, controls,
+            TvPlayerDiagnostics(session, state, stage, playback.insight, controls, meter.bitsPerSecond,
                 Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = if (controls) 202.dp else 18.dp))
         }
     }

@@ -20,7 +20,7 @@ data class TvPlaybackOptions(
     val clock: Boolean = false,
     val autoRelated: Boolean = false,
     val autoPlay: Boolean = true,
-    val insight: TvInsightMode = TvInsightMode.OFF,
+    val insight: TvInsightMode = TvInsightMode.SMART,
     val forwardSeconds: Int = 10,
     val backwardSeconds: Int = 10,
     val dmTypes: Int = 7,

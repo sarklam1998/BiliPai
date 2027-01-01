@@ -104,4 +104,7 @@
     <string name="tv_expand_description">Expand the description by default</string>
     <string name="tv_comment_ip">Show comment IP location</string>
     <string name="tv_comment_time">Full comment timestamp</string>
+    <string name="tv_diag_decoder">Decoder</string>
+    <string name="tv_diag_bitrate">Video bitrate</string>
+    <string name="tv_diag_receive">Media received</string>
 </resources>

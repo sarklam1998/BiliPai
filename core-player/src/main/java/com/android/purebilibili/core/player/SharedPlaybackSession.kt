@@ -68,7 +68,9 @@ data class SharedPlaybackState(
     val audioLanguages: List<Pair<String, String>> = emptyList(),
     val audioQuality: Int = -1,
     val audioLanguage: String? = null,
-
+    // MP4 extractors may omit bitrate and codecs. Preserve the selected representation as a fallback.
+    val videoCodecs: String = "",
+    val videoBitrate: Int = 0,
 )
 
 /** Owned by a screen/service. Caller owns loading coroutines, ticker, and close(). */
@@ -281,7 +283,8 @@ class SharedPlaybackSession(
                 audioQuality = prepared.audioId,
                 audioLanguages = streams.aiAudio?.items.orEmpty().filter { it.langCode.isNotBlank() }.map { it.langCode to it.langDoc },
                 audioLanguage = streams.curLanguage ?: request.audioLanguage,
-
+                videoCodecs = tracks.video?.codecs.orEmpty(),
+                videoBitrate = tracks.video?.bandwidth ?: 0,
             ) }
             player.setMediaSource(prepared.source, start)
             player.prepare()

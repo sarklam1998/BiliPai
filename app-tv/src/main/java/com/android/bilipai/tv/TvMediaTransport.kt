@@ -108,7 +108,7 @@ internal class TvCdnInterceptor(groups: List<List<String>>) : Interceptor {
     }
 }
 
-internal fun tvMediaTransport(groups: List<List<String>>): DataSource.Factory {
+internal fun tvMediaTransport(groups: List<List<String>>, meter: TvMediaMeter): DataSource.Factory {
     val client by lazy {
         NetworkModule.playbackOkHttpClient.newBuilder()
             .cache(null)
@@ -120,8 +120,10 @@ internal fun tvMediaTransport(groups: List<List<String>>): DataSource.Factory {
     }
     // Match VideoPlaybackUseCase: eligible HTTPS hosts can negotiate HTTP/3. Keep the
     // track-aware range checks and reconnects when OkHttp is selected or Cronet fails to open.
-    return PlaybackHttpDataSourceFactory.createWithOkHttpFallback(
+    val upstream = PlaybackHttpDataSourceFactory.createWithOkHttpFallback(
         mapOf("Referer" to "https://www.bilibili.com",
             "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"),
     ) { client }
+    val listener = meter.start(android.os.SystemClock.elapsedRealtime())
+    return DataSource.Factory { upstream.createDataSource().apply { addTransferListener(listener) } }
 }
