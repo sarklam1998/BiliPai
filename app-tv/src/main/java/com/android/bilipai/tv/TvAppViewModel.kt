@@ -654,10 +654,13 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
         val ticket = ++revision
         val cached = details[route.key].takeUnless { force }
         if (cached != null) {
+            loadDetailExtras(cached, ticket)
             contentJob = viewModelScope.launch {
-                loadDetailActions(cached, ticket)
                 val resumePosition = readDetailResumePosition(cached)
-                if (ticket == revision) mutableState.update { it.copy(detailResumePositionMs = resumePosition) }
+                if (ticket == revision) {
+                    mutableState.update { it.copy(detailResumePositionMs = resumePosition) }
+                    loadDetailActions(cached, ticket)
+                }
             }
             return
         }
@@ -669,9 +672,9 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
             if (ticket != revision) return@launch
             result.fold(onSuccess = { info ->
                 details[route.key] = info
-                loadDetailActions(info, ticket)
                 loadDetailExtras(info, ticket)
                 mutableState.update { it.copy(detail = info, detailLoading = false, detailResumePositionMs = resumePosition) }
+                loadDetailActions(info, ticket)
             }, onFailure = { error ->
                 if (isAuthenticationFailure(error)) {
                     mutableState.update { it.copy(detailLoading = false) }
@@ -691,7 +694,7 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
             val related = withContext(Dispatchers.IO) {
                 VideoCatalogRepository.getRelatedVideos(info.bvid).map { it.toVideoItem() }
             }
-            if (ticket == revision) mutableState.update { it.copy(related = related, relatedLoading = false) }
+            if (ticket == revision) mutableState.update { it.copy(related = it.filterVideos(related), relatedLoading = false) }
         }
         viewModelScope.launch {
             val stats = VideoCatalogRepository.getCreatorCardStats(info.owner.mid).getOrNull()

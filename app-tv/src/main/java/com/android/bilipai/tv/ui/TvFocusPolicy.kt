@@ -42,3 +42,13 @@ internal fun tvGridColumns(availableDp: Float, gapDp: Float, fontScale: Float, d
     }
     return ((availableDp + gapDp) / (minWidth + gapDp)).toInt().coerceIn(1, limit)
 }
+
+/** Fallback when an episode/recommendation has gone away or a resume action is no longer available. */
+internal fun tvDetailTarget(
+    requested: String, expanded: Boolean, primary: List<String>, secondary: List<String>,
+    parts: List<String>, recommendations: List<String>,
+): String = when (requested) {
+    "description", "expand" -> if (expanded) "description" else "expand"
+    in primary, in secondary, in parts, in recommendations -> requested
+    else -> "play"
+}

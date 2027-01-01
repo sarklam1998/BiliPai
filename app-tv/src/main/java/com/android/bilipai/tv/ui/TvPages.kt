@@ -16,30 +16,20 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.layout.Box
-import com.android.bilipai.tv.ui.components.TvStateFeedback
 import com.android.purebilibili.core.ui.motion.AppMotionEasing
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,21 +39,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import android.view.KeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -72,20 +58,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
 import com.android.bilipai.tv.ui.components.TvAppButton
 import com.android.bilipai.tv.ui.components.TvNavigationItem
-import com.android.bilipai.tv.ui.components.TvVideoCard
 import com.android.purebilibili.core.ui.AppSpacingTokens
 import com.android.purebilibili.core.ui.ContainerLevel
 import com.android.purebilibili.core.theme.DarkSurfaceElevated
-import com.android.purebilibili.core.util.FormatUtils
 import com.android.bilipai.tv.QrPhase
 import com.android.bilipai.tv.TvUiState
 import com.android.bilipai.tv.TvPlaybackOptions
 import com.android.purebilibili.data.model.VideoQuality
-import com.android.purebilibili.data.model.response.VideoItem
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun TvSearchInput(state: TvUiState, requester: FocusRequester, onSearch: (String) -> Unit,
@@ -161,278 +142,6 @@ internal fun TvSearchInput(state: TvUiState, requester: FocusRequester, onSearch
                         Text(word, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TvDetailContent(
-    state: TvUiState,
-    requester: FocusRequester,
-    onPlay: (Long) -> Unit,
-    onWatchLater: () -> Unit,
-    onRetry: () -> Unit,
-    onBack: () -> Unit,
-    onRestoredAction: () -> Unit = {}, onLike: () -> Unit = {}, onFavorite: () -> Unit = {}, onSpace: () -> Unit = {}, onCoin: (Int, Boolean) -> Unit = { _, _ -> },
-    onComments: () -> Unit = {},
-    onOpenVideo: (VideoItem) -> Unit = {},
-    onStartOver: (Long) -> Unit = onPlay,
-    onPlayEpisode: (String, Long, Long, String) -> Unit = { _, _, _, _ -> },
-    modifier: Modifier = Modifier,
-) {
-    if (state.detailLoading) {
-        TvStateFeedback(stringResource(R.string.tv_detail_loading), stringResource(R.string.tv_action_back_list), onBack, requester, modifier)
-        return
-    }
-    val info = state.detail
-    if (info == null) {
-        TvStateFeedback(state.detailError ?: stringResource(R.string.tv_detail_not_found), stringResource(R.string.tv_action_retry), onRetry, requester, modifier)
-        return
-    }
-    val interactive = LocalTvInteractive.current
-    var expanded by rememberSaveable(info.bvid) { mutableStateOf(false) }
-    var focusedAction by rememberSaveable(info.bvid) { mutableStateOf("play") }
-    var coinDialog by rememberSaveable(info.bvid) { mutableStateOf(false) }
-    var descriptionFocused by remember { mutableStateOf(false) }
-    val scroll = rememberScrollState()
-    val descriptionScroll = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val actionIds = listOf("play", "later", "like", "coin", "favorite", "comments", "space", "expand", "description") +
-        (if (state.detailResumePositionMs > 0) listOf("restart") else emptyList()) +
-        (if (info.pages.size > 1) info.pages.map { "part:${it.cid}" } else emptyList()) +
-        (if (info.ugc_season != null) listOf("season") else emptyList())
-    val actionRequesters = remember(info.bvid, actionIds) {
-        actionIds.associateWith { FocusRequester() }
-    }
-    val restoredAction = state.resumeAction?.takeIf { it in actionRequesters } ?: focusedAction
-    val entryAction = restoredAction.takeIf { it in actionRequesters && (it != "description" || expanded) } ?: "play"
-    fun actionModifier(id: String): Modifier = Modifier
-        .then(if (id == entryAction) Modifier.focusRequester(requester) else Modifier)
-        .focusRequester(actionRequesters.getValue(id))
-        .onFocusChanged { if (it.isFocused) focusedAction = id }
-
-    LaunchedEffect(requester, info.bvid, interactive, state.favoriteFolders != null, state.resumeAction) {
-        if (interactive && state.favoriteFolders == null) {
-            actionRequesters.getValue(entryAction).requestFocus()
-            if (state.resumeAction != null) onRestoredAction()
-        }
-    }
-    BackHandler(enabled = expanded && interactive) {
-        expanded = false
-        actionRequesters.getValue("expand").requestFocus()
-    }
-    // 投币弹窗关闭后恢复投币按钮；子档位选择走 onCoin 即关即投。
-    if (coinDialog) TvChoiceDialog(
-        stringResource(R.string.tv_action_coin),
-        listOf(1 to stringResource(R.string.tv_coin_one), 2 to stringResource(R.string.tv_coin_two_with_like)),
-        onDismiss = { coinDialog = false },
-        onChoose = { count -> coinDialog = false; onCoin(count, count == 2) },
-        selectedValue = null,
-    )
-    val density = LocalDensity.current
-    val fontScale = density.fontScale
-    val descriptionStep = with(density) { AppSpacingTokens.TripleExtraLarge.roundToPx() }
-    BoxWithConstraints(modifier) {
-        val wide = maxWidth >= 720.dp && fontScale <= 1.3f
-        val coverWidth = (maxWidth * 0.4f).coerceAtMost(320.dp)
-        val cover: @Composable () -> Unit = {
-            AsyncImage(
-                model = info.pic.let { if (it.startsWith("//")) "https:$it" else it },
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .then(if (wide) Modifier.width(coverWidth) else Modifier.widthIn(max = 320.dp).fillMaxWidth())
-                    .aspectRatio(16f / 9f)
-                    .clip(TvUiTokens.shape(ContainerLevel.MediaCover)),
-            )
-        }
-        val summary: @Composable () -> Unit = {
-            Text(
-                info.title,
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = if (expanded) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(info.owner.name, style = MaterialTheme.typography.titleMedium)
-            // UP 主卡片数据（与手机端 getCreatorCardStats 同链路）：粉丝/投稿数为选片决策上下文。
-            val context = androidx.compose.ui.platform.LocalContext.current
-            state.creator?.let { creator ->
-                Text(
-                    stringResource(R.string.tv_creator_stats_format, tvFormatStat(context, creator.followerCount.toLong()), tvFormatStat(context, creator.videoCount.toLong())),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            // BV 式数据行：点赞 · 投币 · 收藏 · 发布日期，小字次级色，提供选片决策上下文。
-            val likesSummary = stringResource(R.string.tv_stat_likes_format, tvFormatStat(context, info.stat.like.toLong()))
-            val coinsSummary = stringResource(R.string.tv_stat_coins_format, tvFormatStat(context, info.stat.coin.toLong()))
-            val favsSummary = stringResource(R.string.tv_stat_favorites_format, tvFormatStat(context, info.stat.favorite.toLong()))
-            Text(
-                buildString {
-                    append(likesSummary)
-                    append(" · " + coinsSummary)
-                    append(" · " + favsSummary)
-                    if (info.pubdate > 0) {
-                        append(" · " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-                            .format(java.util.Date(info.pubdate * 1000)))
-                    }
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(AppSpacingTokens.Large),
-                verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Small),
-            ) {
-                TvAppButton(
-                    onClick = { onPlay(info.cid) },
-                    modifier = actionModifier("play").testTag("tv-play"),
-                ) { Text(stringResource(if (state.detailResumePositionMs > 0) R.string.tv_continue_watching else R.string.tv_action_play)) }
-                if (state.detailResumePositionMs > 0) {
-                    TvAppButton({ onStartOver(info.cid) }, actionModifier("restart")) {
-                        Text(stringResource(R.string.tv_start_over))
-                    }
-                }
-                TvAppButton(onClick = onWatchLater, isLoading = state.actionBusy, modifier = actionModifier("later")) { Text(stringResource(R.string.tv_action_watch_later)) }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TvAppButton(onLike, actionModifier("like"), isLoading = state.actionBusy) { Text(stringResource(if (state.liked == true) R.string.tv_action_liked_cancel else R.string.tv_action_like)) }
-                TvAppButton(onClick = { coinDialog = true }, isLoading = state.actionBusy, modifier = actionModifier("coin")) { Text(stringResource(R.string.tv_action_coin)) }
-                TvAppButton(onFavorite, actionModifier("favorite"), isLoading = state.favoriteLoading || state.actionBusy) { Text(stringResource(R.string.tv_action_favorite)) }
-                TvAppButton(onClick = onComments, modifier = actionModifier("comments").testTag("tv-comments-entry")) {
-                    Text(stringResource(R.string.tv_comments_title) + if (info.stat.reply > 0) " · ${tvFormatStat(context, info.stat.reply.toLong())}" else "")
-                }
-                TvAppButton(onSpace, actionModifier("space")) { Text(stringResource(R.string.tv_action_up_space)) }
-            }
-            if (state.detailResumePositionMs > 0) {
-                Text(
-                    stringResource(R.string.tv_detail_last_watched_format, FormatUtils.formatDuration(state.detailResumePositionMs)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
-
-        }
-        Column(
-            Modifier.verticalScroll(scroll),
-            verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.ExtraLarge),
-        ) {
-            if (wide) {
-                Row(horizontalArrangement = Arrangement.spacedBy(AppSpacingTokens.DoubleExtraLarge)) {
-                    cover()
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Large)) { summary() }
-                }
-            } else {
-                cover()
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Large)) { summary() }
-            }
-            Text(
-                info.desc.ifBlank { stringResource(R.string.tv_detail_no_desc) },
-                style = MaterialTheme.typography.bodyLarge,
-                // BV 式两级灰度：简介默认弱化为次级色，展开阅读并聚焦时提亮为正文色。
-                color = if (descriptionFocused) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (expanded) Int.MAX_VALUE else 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = if (expanded) actionModifier("description")
-                    .heightIn(max = 240.dp)
-                    .onFocusChanged { descriptionFocused = it.isFocused }
-                    .border(TvUiTokens.focusBorderWidth,
-                        if (descriptionFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        TvUiTokens.shape(ContainerLevel.Card))
-                    .padding(TvUiTokens.cardPadding)
-                    .verticalScroll(descriptionScroll)
-                    .onPreviewKeyEvent { event ->
-                        val delta = when (event.nativeKeyEvent.keyCode) {
-                            KeyEvent.KEYCODE_DPAD_DOWN -> descriptionStep
-                            KeyEvent.KEYCODE_DPAD_UP -> -descriptionStep
-                            else -> 0
-                        }
-                        val canScroll = if (delta > 0) descriptionScroll.canScrollForward else descriptionScroll.canScrollBackward
-                        if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && delta != 0 && canScroll) {
-                            scope.launch { descriptionScroll.scrollTo((descriptionScroll.value + delta).coerceIn(0, descriptionScroll.maxValue)) }
-                            true
-                        } else false
-                    }
-                    .focusProperties { canFocus = interactive }
-                    .focusable()
-                    .testTag("tv-detail-description") else Modifier,
-            )
-            TvAppButton(
-                onClick = { expanded = !expanded },
-                modifier = actionModifier("expand").testTag("tv-detail-expand"),
-            ) { Text(stringResource(if (expanded) R.string.tv_action_collapse_detail else R.string.tv_action_expand_detail)) }
-            if (info.pages.size > 1) {
-                Text(stringResource(R.string.tv_section_episodes), style = MaterialTheme.typography.titleLarge)
-                info.pages.forEach { page ->
-                    TvNavigationItem(
-                        selected = page.cid == info.cid,
-                        onClick = { onPlay(page.cid) },
-                        modifier = actionModifier("part:${page.cid}")
-                            .fillMaxWidth()
-                            .testTag("tv-part:${page.cid}"),
-                    ) {
-                        Text(
-                            (if (page.cid == info.cid) stringResource(R.string.tv_current_prefix) else "") + "P${page.page} · ${page.part}",
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-            // 联合创作成员：被动展示（与手机端 staff 归并语义一致，owner 之外的成员列出）。
-            if (info.staff.size > 1) {
-                Text(stringResource(R.string.tv_section_staff), style = MaterialTheme.typography.titleLarge)
-                info.staff.forEach { member ->
-                    Text(
-                        member.name + member.title.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            // 合集入口：弹窗列出分集，确认直接播放该集；当前集在弹窗中标出。
-            info.ugc_season?.let { season ->
-                val episodes = season.sections.flatMap { it.episodes }.filter { it.cid > 0 }
-                if (episodes.isNotEmpty()) {
-                    var seasonDialog by rememberSaveable(info.bvid) { mutableStateOf(false) }
-                    val seasonTitle = season.title.ifBlank { stringResource(R.string.tv_season_fallback) }
-                    TvAppButton(
-                        onClick = { seasonDialog = true },
-                        modifier = actionModifier("season").testTag("tv-season-entry"),
-                    ) {
-                        Text(stringResource(R.string.tv_season_count_format, seasonTitle, episodes.size))
-                    }
-                    if (seasonDialog) TvChoiceDialog(
-                        seasonTitle,
-                        episodes.mapIndexed { index, episode -> episode to episode.title.ifBlank { stringResource(R.string.tv_episode_number_format, index + 1) } },
-                        onDismiss = { seasonDialog = false },
-                        onChoose = { episode ->
-                            seasonDialog = false
-                            onPlayEpisode(episode.bvid, episode.aid, episode.cid, episode.title)
-                        },
-                        selectedValue = episodes.firstOrNull { it.bvid == info.bvid || (it.bvid.isBlank() && it.aid == info.aid) },
-                    )
-                }
-            }
-            // 相关推荐：与手机端同链路（VideoCatalogRepository.getRelatedVideos），确认打开新详情。
-            if (state.related.isNotEmpty()) {
-                Text(stringResource(R.string.tv_section_related), style = MaterialTheme.typography.titleLarge)
-                state.related.take(12).chunked(3).forEach { rowVideos ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        rowVideos.forEach { video ->
-                            TvVideoCard(
-                                video = video,
-                                onClick = { onOpenVideo(video) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(3 - rowVideos.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            } else if (state.relatedLoading) {
-                Text(stringResource(R.string.tv_loading_related), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

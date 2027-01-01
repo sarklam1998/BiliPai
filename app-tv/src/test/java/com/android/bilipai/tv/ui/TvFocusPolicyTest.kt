@@ -37,4 +37,17 @@ class TvFocusPolicyTest {
         assertEquals(5, tvGridColumns(1940f, 22f, 1f, .85f))
         assertEquals(6, tvGridColumns(1940f, 22f, 1f, .75f))
     }
+
+    @Test fun `detail returns to the same episode or recommendation only while it exists`() {
+        fun target(id: String, expanded: Boolean = false) =
+            tvDetailTarget(id, expanded, listOf("play", "later"), listOf("like", "expand"),
+                listOf("part:20", "part:10"), listOf("related:BV1", "related:aid:23"))
+        assertEquals("part:10", target("part:10"))
+        assertEquals("related:aid:23", target("related:aid:23"))
+        assertEquals("like", target("like"))
+        assertEquals("play", target("restart"))
+        assertEquals("play", target("related:BV2"))
+        assertEquals("description", target("expand", expanded = true))
+        assertEquals("expand", target("description"))
+    }
 }
