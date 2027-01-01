@@ -4,6 +4,9 @@ package com.android.bilipai.tv.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.focus.focusProperties
+import com.android.bilipai.tv.ui.components.TvFilterChip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -66,5 +69,32 @@ internal fun TvRegionManager(ids: List<Int>, update: (List<Int>) -> Unit, onDism
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun TvHomeTabs(regions: List<Int>, navigation: FocusRequester, onRefresh: () -> Unit,
+    onPopular: () -> Unit, onRegion: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TvFilterChip(true, onRefresh, Modifier.focusProperties { left = navigation }) {
+                Text(stringResource(R.string.tv_nav_home), style = MaterialTheme.typography.titleMedium)
+            }
+            TvFilterChip(false, onPopular) { Text(stringResource(R.string.tv_screen_popular)) }
+            regions.forEach { tid ->
+                TvFilterChip(false, { onRegion(tid) }) { Text(stringResource(regionLabels.getValue(tid))) }
+            }
+        }
+        androidx.compose.ui.viewinterop.AndroidView(factory = { ctx ->
+            android.widget.TextClock(ctx).apply {
+                format12Hour = "h:mm a"
+                format24Hour = "HH:mm"
+                textSize = 22f
+                setTextColor(android.graphics.Color.WHITE)
+                isFocusable = false
+            }
+        })
     }
 }

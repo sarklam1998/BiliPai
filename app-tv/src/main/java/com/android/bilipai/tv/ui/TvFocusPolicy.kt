@@ -30,3 +30,15 @@ internal fun homeEntry(focusedId: String?, hasContinue: Boolean, hasHero: Boolea
         hasHero -> HomeEntry.Hero
         else -> HomeEntry.Continue
     }
+
+/** Keep cards legible across 720p, 1080p and low-density TV windows. */
+internal fun tvGridColumns(availableDp: Float, gapDp: Float, fontScale: Float, density: Float): Int {
+    val minWidth = 218f * fontScale.coerceAtLeast(1f) * density
+    val limit = when {
+        density >= 1.3f -> 3
+        density >= 1f -> 4
+        density >= 0.85f -> 5
+        else -> 6
+    }
+    return ((availableDp + gapDp) / (minWidth + gapDp)).toInt().coerceIn(1, limit)
+}

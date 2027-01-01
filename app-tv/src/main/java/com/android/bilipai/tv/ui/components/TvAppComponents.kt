@@ -25,6 +25,8 @@ import com.android.bilipai.tv.ui.LocalTvInteractive
 import com.android.bilipai.tv.ui.TvMotion
 import com.android.purebilibili.core.ui.motion.AppMotionEasing
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.tv.material3.Border
@@ -54,18 +56,18 @@ internal fun TvAppCard(
     val reduce = LocalTvReduceMotion.current
     val scale = animateFloatAsState(if (focused && !reduce) TvUiTokens.focusedCardScale else 1f,
         tween(if (reduce) 0 else TvMotion.focusMs, easing = AppMotionEasing.Continuity), label = "tv-card-focus")
-    val shape = TvUiTokens.shape(ContainerLevel.Card)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
     val colors = MaterialTheme.colorScheme
     Card(
         onClick = { if (interactive) onClick() },
-        modifier = modifier.then(rememberReturnFocus(source, interactive)).focusProperties { canFocus = interactive }.graphicsLayer {
+        modifier = modifier.zIndex(if (focused) 1f else 0f).then(rememberReturnFocus(source, interactive)).focusProperties { canFocus = interactive }.graphicsLayer {
             scaleX = scale.value; scaleY = scale.value
         },
         shape = CardDefaults.shape(shape = shape),
         colors = CardDefaults.colors(
             containerColor = colors.surfaceVariant,
             contentColor = colors.onSurface,
-            focusedContainerColor = colors.surfaceVariant,
+            focusedContainerColor = colors.secondaryContainer,
             focusedContentColor = colors.onSurface,
             pressedContainerColor = colors.primary.copy(alpha = 0.22f),
             pressedContentColor = colors.onSurface,
@@ -98,7 +100,7 @@ internal fun TvAppButton(
         enabled = enabled && interactive,
         interactionSource = source,
         shape = ButtonDefaults.shape(shape = TvUiTokens.buttonShape),
-        scale = ButtonDefaults.scale(focusedScale = 1f),
+        scale = ButtonDefaults.scale(focusedScale = if (LocalTvReduceMotion.current) 1f else 1.035f),
         colors = ButtonDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.primary,
             focusedContentColor = MaterialTheme.colorScheme.onPrimary,

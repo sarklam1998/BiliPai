@@ -1,19 +1,20 @@
 package com.android.bilipai.tv.ui
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.tv.material3.Icon
 import com.android.bilipai.tv.R
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -106,7 +107,7 @@ internal fun TvHeroCarousel(
     }
 
     Box(
-        modifier
+        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(TvMediaColors.Panel)
             .onFocusChanged { heroFocused = it.hasFocus }
             .focusGroup()
             .testTag("tv-hero"),
@@ -126,65 +127,56 @@ internal fun TvHeroCarousel(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(TvUiTokens.pagePadding),
+                .padding(horizontal = 24.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Small),
         ) {
-            // 海报模式：标题/meta 默认隐藏，焦点进入轮播区时淡入（按钮保持可见作为焦点锚点）。
-            AnimatedVisibility(
-                visible = heroFocused,
-                enter = fadeIn(tween(if (reduceMotion) 0 else TvMotion.enterMs, easing = AppMotionEasing.Continuity)) +
-                    slideInVertically(tween(if (reduceMotion) 0 else TvMotion.enterMs, easing = AppMotionEasing.Continuity)) { if (reduceMotion) 0 else it / 3 },
-                exit = fadeOut(tween(if (reduceMotion) 0 else TvMotion.exitMs, easing = AppMotionEasing.Continuity)),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Small)) {
-                    Text(
-                        text = stringResource(R.string.tv_hero_badge_format, index + 1, heroItems.size),
-                        style = MaterialTheme.typography.labelSmall.copy(shadow = textShadow),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = current.title,
-                        style = MaterialTheme.typography.headlineMedium.copy(shadow = textShadow),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(0.8f),
-                    )
-                    val viewsText = if (current.stat.view > 0) {
-                        stringResource(R.string.tv_hero_views_format, tvFormatStat(androidx.compose.ui.platform.LocalContext.current, current.stat.view.toLong()))
-                    } else null
-                    Text(
-                        text = buildList {
-                            current.owner.name.takeIf { it.isNotBlank() }?.let(::add)
-                            if (current.duration > 0) add(FormatUtils.formatDuration(current.duration))
-                            viewsText?.let(::add)
-                        }.joinToString(" · "),
-                        style = MaterialTheme.typography.labelSmall.copy(shadow = textShadow),
-                        color = MaterialTheme.colorScheme.secondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Small)) {
+                Text(
+                    text = stringResource(R.string.tv_hero_badge_format, index + 1, heroItems.size),
+                    style = MaterialTheme.typography.labelSmall.copy(shadow = textShadow),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = current.title,
+                    style = MaterialTheme.typography.titleLarge.copy(shadow = textShadow),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(0.59f),
+                )
+                val viewsText = if (current.stat.view > 0) {
+                    stringResource(R.string.tv_hero_views_format, tvFormatStat(androidx.compose.ui.platform.LocalContext.current, current.stat.view.toLong()))
+                } else null
+                Text(
+                    text = buildList {
+                        current.owner.name.takeIf { it.isNotBlank() }?.let(::add)
+                        if (current.duration > 0) add(FormatUtils.formatDuration(current.duration))
+                        viewsText?.let(::add)
+                    }.joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall.copy(shadow = textShadow),
+                    color = MaterialTheme.colorScheme.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            FlowRow(
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacingTokens.Medium),
-                verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Small),
             ) {
                 TvAppButton(
                     onClick = { onPlay(current) },
                     modifier = actionModifier("play")
                         .focusProperties { left = navigationFocus }
                         .testTag("tv-hero-play"),
-                ) { Text(stringResource(R.string.tv_action_play)) }
+                ) { Icon(Icons.Filled.PlayArrow, null); Text(stringResource(R.string.tv_action_play)) }
                 TvAppButton(onClick = { onOpen(current) }, modifier = actionModifier("details").testTag("tv-hero-details")) { Text(stringResource(R.string.tv_action_view_details)) }
                 if (heroItems.size > 1) {
                     TvAppButton(
                         onClick = { index = (index + heroItems.size - 1) % heroItems.size },
                         modifier = Modifier.testTag("tv-hero-previous"),
-                    ) { Text(stringResource(R.string.tv_action_previous_item)) }
+                    ) { Icon(Icons.Filled.KeyboardArrowLeft, stringResource(R.string.tv_action_previous_item)) }
                     TvAppButton(
                         onClick = { index = (index + 1) % heroItems.size },
                         modifier = Modifier.testTag("tv-hero-next"),
-                    ) { Text(stringResource(R.string.tv_action_next_item)) }
+                    ) { Icon(Icons.Filled.KeyboardArrowRight, stringResource(R.string.tv_action_next_item)) }
                 }
                 if (onRefresh != null) TvAppButton(onClick = onRefresh) { Text(stringResource(R.string.tv_action_refresh)) }
             }

@@ -1118,6 +1118,13 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     }
 
     /** 分区切换（游戏/知识/科技…）：tid 存目录状态，切区重置分页。 */
+    fun openRegion(tid: Int) {
+        if (tid !in state.value.regions) return
+        val route = TvRoute(TvScreen.Region)
+        if (catalogs[route.key]?.regionTid != tid) catalogs[route.key] = TvCatalogState(regionTid = tid)
+        navigate(route, root = true)
+    }
+
     fun updateRegionTid(tid: Int) {
         if (mutableState.value.route.screen != TvScreen.Region) return
         if (mutableState.value.catalog.regionTid == tid) return

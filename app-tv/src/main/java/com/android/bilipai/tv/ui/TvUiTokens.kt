@@ -27,25 +27,21 @@ internal val LocalTvInteractive = staticCompositionLocalOf { true }
 
 internal object TvUiTokens {
     val pagePadding = AppSpacingTokens.DoubleExtraLarge
-    val gridPadding = AppSpacingTokens.Large
-    // 密度评审调整(2026-10-03):960dp 窗口按 150dp 最小宽出 4 列(约 160dp/卡),
-    // 对齐主流 TV 应用的小卡密度;原 220dp 在同窗口只能出 2 列,过于稀疏。
-    val cardGap = AppSpacingTokens.Large
-    val cardPadding = AppSpacingTokens.Medium
-    val minimumCardWidth = 150.dp
+    val gridPadding = 20.dp
+    val cardGap = 22.dp
+    val cardPadding = 14.dp
     val minimumButtonHeight = 48.dp
-    val focusBorderWidth = 2.dp
-    val progressTrackHeight = AppSpacingTokens.ExtraSmall
-    val focusedProgressTrackHeight = AppSpacingTokens.Small
-    val progressThumbSize = AppSpacingTokens.Large
-    const val focusedCardScale = 1.04f
+    val focusBorderWidth = 3.dp
+    val progressTrackHeight = 6.dp
+    val focusedProgressTrackHeight = 10.dp
+    val progressThumbSize = 20.dp
+    const val focusedCardScale = 1.055f
 
     fun shape(level: ContainerLevel) = RoundedCornerShape(
         (AppShapeTokens.baseCornerDp(level) * AppShapeTokens.MaterialCornerRadiusScale).dp
     )
 
-    // Same full-round silhouette as the phone Material button; TV owns its dimensions.
-    val buttonShape = RoundedCornerShape(percent = 50)
+    val buttonShape = RoundedCornerShape(12.dp)
 
     val shapes = Shapes(
         extraSmall = RoundedCornerShape(AppShapeTokens.MaterialExtraSmall),
@@ -60,11 +56,10 @@ internal object TvUiTokens {
         displayMedium = AppTextStyles.displayMedium,
         displaySmall = AppTextStyles.displaySmall,
         headlineLarge = AppTextStyles.headlineLarge,
-        headlineMedium = AppTextStyles.headlineMedium,
+        headlineMedium = AppTextStyles.headlineMedium.copy(fontSize = 30.sp, lineHeight = 38.sp),
         headlineSmall = AppTextStyles.headlineSmall,
-        titleLarge = AppTextStyles.titleLarge,
+        titleLarge = AppTextStyles.titleLarge.copy(fontSize = 24.sp, lineHeight = 32.sp),
         titleMedium = AppTextStyles.titleMedium.copy(fontSize = 18.sp, lineHeight = 26.sp),
-        // 卡片级字阶:小卡密度下的 10 英尺可读下限
         titleSmall = AppTextStyles.titleSmall.copy(fontSize = 16.sp, lineHeight = 24.sp),
         bodyLarge = AppTextStyles.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
         bodyMedium = AppTextStyles.bodyMedium.copy(fontSize = 16.sp, lineHeight = 24.sp),

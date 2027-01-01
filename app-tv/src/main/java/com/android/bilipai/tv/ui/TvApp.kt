@@ -229,6 +229,7 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                 onDismiss = viewModel::dismissFavorites) }
             TvSideRail(
                 visible = railHasFocus,
+                pinned = state.route.screen == TvScreen.Home,
                 account = state.account?.uname,
                 selectedScreen = state.rootScreen,
                 contentFocus = focusReturn.requester ?: contentFocus,
@@ -256,7 +257,9 @@ private fun TvHomeContent(
     autoAdvanceEnabled: Boolean,
 ) {
     if (state.catalog.items.isEmpty() && state.continuing.isEmpty()) {
-        TvCatalogContent(state, contentFocus, navigationFocus, model)
+        Box(Modifier.fillMaxSize().padding(start = compactRailWidth)) {
+            TvCatalogContent(state, contentFocus, navigationFocus, model)
+        }
         return
     }
     val continuingFocus = remember { FocusRequester() }
@@ -269,16 +272,20 @@ private fun TvHomeContent(
     key(state.catalog.resetVersion) {
         TvVideoGrid(gridCatalog, contentFocus, navigationFocus, model::openVideo,
             { id -> model.focusItem(id, state.route.key) }, { index, offset -> model.saveScroll(index, offset, state.route.key) },
+            modifier = Modifier.fillMaxSize().padding(start = compactRailWidth),
             canLoadMore = state.catalog.page > 0 && state.catalog.canAppend, onLoadMore = model::loadMore,
             showCoverProgress = true,
             densityScale = state.gridDensity, onDensityChange = model::updateGridDensity,
             headerFocus = if (entry == HomeEntry.Continue) continuingFocus else heroFocus, preferHeader = entry != HomeEntry.Grid,
             header = {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TvHomeTabs(state.regions, navigationFocus, onRefresh = model::refresh,
+                        onPopular = { model.navigate(TvRoute(TvScreen.Popular), root = true) },
+                        onRegion = model::openRegion)
                     TvHeroCarousel(state.catalog.items, navigationFocus, model::playItem, model::openVideo, onAmbientChange,
-                        Modifier.fillMaxWidth().aspectRatio(3.3f), autoAdvanceEnabled = autoAdvanceEnabled && LocalTvInteractive.current,
+                        Modifier.fillMaxWidth().height(228.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)), autoAdvanceEnabled = autoAdvanceEnabled && LocalTvInteractive.current,
                         entryFocus = heroFocus, entryId = state.catalog.focusedId,
-                        onFocused = { model.focusItem(it, state.route.key) }, onRefresh = model::refresh)
+                        onFocused = { model.focusItem(it, state.route.key) })
                     TvContinueRow(state.continuing, state.catalog.focusedId, continuingFocus, navigationFocus,
                         model::playItem, { model.focusItem(it, state.route.key) })
                     Text(stringResource(R.string.tv_recommended_for_you), style = MaterialTheme.typography.titleLarge)
@@ -439,7 +446,7 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         if (state.catalog.loading && state.catalog.items.isEmpty() && state.catalog.users.isEmpty() && state.catalog.folders.isEmpty()) {
             // 首页首屏用卡片骨架（日用入口，无需退出路径）；其余目录保留可聚焦的返回提示。
             if (state.route.screen == TvScreen.Home) {
-                TvSkeletonGrid(Modifier.weight(1f))
+                TvSkeletonGrid(Modifier.weight(1f), state.gridDensity)
             } else {
                 TvStateFeedback(stringResource(R.string.tv_loading), stringResource(R.string.tv_action_back_recommended), { model.navigate(TvRoute(), root = true) }, contentFocus, Modifier.weight(1f))
             }

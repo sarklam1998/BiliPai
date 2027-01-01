@@ -26,6 +26,7 @@ import androidx.tv.material3.MaterialTheme
 import com.android.bilipai.tv.ui.LocalTvReduceMotion
 import com.android.bilipai.tv.ui.LocalTvSimpleEffects
 import com.android.bilipai.tv.ui.TvUiTokens
+import com.android.bilipai.tv.ui.tvGridColumns
 import com.android.purebilibili.core.ui.AppSpacingTokens
 import com.android.purebilibili.core.ui.ContainerLevel
 
@@ -62,12 +63,10 @@ internal fun TvSkeletonCard(modifier: Modifier = Modifier) {
  * 首屏加载骨架网格：列数算法与 [com.android.bilipai.tv.ui.TvVideoGrid] 一致，铺满可用空间的两行占位。
  */
 @Composable
-internal fun TvSkeletonGrid(modifier: Modifier = Modifier) {
+internal fun TvSkeletonGrid(modifier: Modifier = Modifier, densityScale: Float = 1f) {
     BoxWithConstraints(modifier) {
         val availableWidth = (maxWidth - TvUiTokens.gridPadding * 2).value
-        val columns = ((availableWidth + TvUiTokens.cardGap.value) /
-            (TvUiTokens.minimumCardWidth.value * LocalDensity.current.fontScale.coerceAtLeast(1f) + TvUiTokens.cardGap.value))
-            .toInt().coerceIn(1, 6)
+        val columns = tvGridColumns(availableWidth, TvUiTokens.cardGap.value, LocalDensity.current.fontScale, densityScale)
         Column(
             Modifier.fillMaxWidth().padding(horizontal = TvUiTokens.gridPadding),
             verticalArrangement = Arrangement.spacedBy(TvUiTokens.cardGap),

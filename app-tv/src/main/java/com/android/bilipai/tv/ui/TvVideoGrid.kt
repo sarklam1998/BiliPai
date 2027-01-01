@@ -165,8 +165,7 @@ fun TvVideoGrid(
         }
     ) {
         val availableWidth = (maxWidth - TvUiTokens.gridPadding * 2).value
-        val columns = ((availableWidth + TvUiTokens.cardGap.value) /
-            (TvUiTokens.minimumCardWidth.value * LocalDensity.current.fontScale.coerceAtLeast(1f) * densityScale + TvUiTokens.cardGap.value)).toInt().coerceIn(1, 6)
+        val columns = tvGridColumns(availableWidth, TvUiTokens.cardGap.value, LocalDensity.current.fontScale, densityScale)
         // 滚动近末行即自动追加下一页（分页不抢焦点；失败后由 ViewModel 阻断自动重试）
         LaunchedEffect(gridState, canLoadMore, interactive, columns) {
             snapshotFlow {
