@@ -374,9 +374,9 @@
     <string name="tv_search_suggest">相關搜尋</string>
     <string name="tv_search_keyboard">遙控鍵盤</string>
     <string name="tv_search_ime">選取輸入框按確認，可使用系統輸入法</string>
-    <string name="tv_search_delete">退格</string>
+    <string name="tv_search_delete">刪除</string>
     <string name="tv_search_space">空格</string>
-    <string name="tv_search_recent">最近搜尋</string>
+    <string name="tv_search_recent">搜尋記錄</string>
     <string name="tv_search_reset">清空</string>
     <string name="tv_player_settings">播放設定</string>
     <string name="tv_panel_return">返回上一層</string>

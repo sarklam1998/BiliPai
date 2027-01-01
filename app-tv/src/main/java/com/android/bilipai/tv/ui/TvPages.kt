@@ -121,64 +121,56 @@ internal fun TvLoginContent(state: TvUiState, requester: FocusRequester, onRefre
     }
 }
 
-private enum class SettingSection(@androidx.annotation.StringRes val title: Int) {
-    Playback(R.string.tv_settings_panel_playback),
-    Visual(R.string.tv_settings_panel_visual),
-    Plugins(R.string.tv_plugins),
-    Filters(R.string.tv_filter_settings),
-    Privacy(R.string.tv_settings_panel_privacy),
-    About(R.string.tv_settings_panel_about),
+private enum class SettingSection(val title: Int) {
+    Playback(R.string.tv_category_player),
+    Visual(R.string.tv_category_ui),
+    Network(R.string.tv_category_network),
+    Other(R.string.tv_category_other),
+    Storage(R.string.tv_category_storage),
+    Info(R.string.tv_category_info),
+    About(R.string.tv_category_about),
 }
 
 @Composable
-private fun TvSettingsPanes(
-    entry: FocusRequester,
-    content: @Composable (SettingSection) -> Unit,
-) {
+private fun TvSettingsPanes(entry: FocusRequester, content: @Composable (SettingSection) -> Unit) {
     var selected by rememberSaveable { mutableStateOf(SettingSection.Playback) }
     var editing by remember { mutableStateOf(false) }
-    val category = remember { FocusRequester() }
+    val categories = remember { SettingSection.entries.associateWith { FocusRequester() } }
     val options = remember { FocusRequester() }
     val interactive = LocalTvInteractive.current
-    BackHandler(enabled = interactive && editing) { category.requestFocus() }
-    Row(Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        Column(Modifier.weight(.30f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.tv_settings_title), style = MaterialTheme.typography.headlineMedium)
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(6.dp),
+    fun back() { categories.getValue(selected).requestFocus() }
+    BackHandler(enabled = interactive && editing) { back() }
+    Row(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(3f).fillMaxHeight()) {
+            TvPageTitle(stringResource(R.string.tv_settings_title))
+            Column(Modifier.focusGroup().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingSection.entries.forEach { section ->
                     val active = selected == section
-                    TvNavigationItem(active, { options.requestFocus() }, Modifier.fillMaxWidth()
-                        .testTag("tv-settings-category:$section")
-                        .then(if (active) Modifier.focusRequester(entry).focusRequester(category) else Modifier)
-                        .focusProperties { right = options }
-                        .onFocusChanged { if (it.isFocused) selected = section }) {
-                        Text(stringResource(section.title), Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (active) Text("›", style = MaterialTheme.typography.titleLarge)
-                    }
+                    androidx.tv.material3.ListItem(selected = active, enabled = interactive,
+                        onClick = { options.requestFocus() },
+                        modifier = Modifier.fillMaxWidth().testTag("tv-settings-category:$section")
+                            .focusRequester(categories.getValue(section))
+                            .then(if (active) Modifier.focusRequester(entry) else Modifier)
+                            .focusProperties { right = options }.tvReturnFocus()
+                            .onFocusChanged { if (it.isFocused) selected = section },
+                        headlineContent = {
+                            Text(stringResource(section.title), Modifier.padding(horizontal = 16.dp),
+                                style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        })
                 }
             }
         }
-        Column(Modifier.weight(.70f).fillMaxHeight()
-            .tvGlass(TvUiTokens.shape(ContainerLevel.Card), sampleBackdrop = false)
-            .padding(horizontal = 20.dp, vertical = 14.dp)
-            .onFocusChanged { editing = it.hasFocus }.focusGroup()
-            .onPreviewKeyEvent {
-                if (it.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_DPAD_LEFT) false
-                else {
-                    if (it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) category.requestFocus()
+        key(selected) {
+            Column(Modifier.weight(7f).fillMaxHeight().padding(top = 48.dp)
+                .onFocusChanged { editing = it.hasFocus }
+                .onPreviewKeyEvent {
+                    if (it.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_DPAD_LEFT) return@onPreviewKeyEvent false
+                    if (it.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) back()
                     true
-                }
-            }) {
-            Text(stringResource(selected.title), style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
-            key(selected) {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(8.dp)
-                    .focusRequester(options).testTag("tv-settings-options"),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)) { content(selected) }
-            }
+                }.focusRequester(options).focusGroup().testTag("tv-settings-options")
+                .verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) { content(selected) }
         }
     }
 }
@@ -199,7 +191,6 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
     var languageDialog by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf(false) }
     val interactive = LocalTvInteractive.current
-    val rowModifier = Modifier.fillMaxWidth()
     val currentLanguageLabel = when (state.appLanguage) {
         "zh-CN" -> stringResource(R.string.tv_settings_language_zh_cn)
         "zh-TW" -> stringResource(R.string.tv_settings_language_zh_tw)
@@ -215,65 +206,54 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
     TvSettingsPanes(requester) { section ->
         when (section) {
             SettingSection.Playback -> {
-                TvAppButton(onClick = { chooseQuality = true }, modifier = rowModifier) {
-                    Text(stringResource(R.string.tv_settings_default_quality_format, VideoQuality.fromCode(state.quality)?.tvLocalizedLabel() ?: state.quality.toString()))
-                }
                 val options = state.playback
-                val speedTitle = stringResource(R.string.tv_default_speed)
-                val codecTitle = stringResource(R.string.tv_codec)
                 val codecs = listOf("" to stringResource(R.string.tv_quality_auto)) +
                     TvPlaybackOptions.codecs.map { it.codecs to it.description }
-                TvAppButton({ playbackDialog = R.string.tv_default_speed }, rowModifier) {
-                    Text("$speedTitle  ${options.speed}x")
+                TvSetting(R.string.tv_settings_default_quality_label, hint = R.string.tv_settings_quality_hint,
+                    value = VideoQuality.fromCode(state.quality)?.tvLocalizedLabel() ?: state.quality.toString()) { chooseQuality = true }
+                TvSetting(R.string.tv_codec, hint = R.string.tv_setting_codec_hint, value = codecs.toMap()[options.codec]) {
+                    playbackDialog = R.string.tv_codec
                 }
-                TvAppButton({ playbackDialog = R.string.tv_codec }, rowModifier) {
-                    Text("$codecTitle  ${codecs.toMap()[options.codec].orEmpty()}")
+                TvSetting(R.string.tv_default_speed, hint = R.string.tv_setting_default_speed_hint, value = "${options.speed}x") {
+                    playbackDialog = R.string.tv_default_speed
                 }
-                if (playbackDialog == R.string.tv_default_speed) {
-                    TvChoiceDialog(speedTitle, TvPlaybackOptions.speeds.map { it to "${it}x" },
-                        { playbackDialog = null }, { onPlayback(options.copy(speed = it)) }, options.speed)
+                when (playbackDialog) {
+                    R.string.tv_default_speed -> TvSettingChoice(stringResource(R.string.tv_default_speed),
+                        TvPlaybackOptions.speeds.map { it to "${it}x" }, { playbackDialog = null },
+                        { onPlayback(options.copy(speed = it)) }, options.speed)
+                    R.string.tv_codec -> TvSettingChoice(stringResource(R.string.tv_codec), codecs,
+                        { playbackDialog = null }, { onPlayback(options.copy(codec = it)) }, options.codec)
                 }
-                if (playbackDialog == R.string.tv_codec) {
-                    TvChoiceDialog(codecTitle, codecs, { playbackDialog = null },
-                        { onPlayback(options.copy(codec = it)) }, options.codec)
-                }
-                PlaybackToggle(R.string.tv_auto_related, options.autoRelated) { onPlayback(options.copy(autoRelated = it)) }
-                PlaybackToggle(R.string.tv_seek_preview, options.seekPreview) { onPlayback(options.copy(seekPreview = it)) }
-                PlaybackToggle(R.string.tv_mini_progress, options.miniProgress) { onPlayback(options.copy(miniProgress = it)) }
-                PlaybackToggle(R.string.tv_clock, options.clock) { onPlayback(options.copy(clock = it)) }
-                PlaybackToggle(R.string.tv_show_controls, options.showControls) { onPlayback(options.copy(showControls = it)) }
-                TvNavigationItem(selected = state.autoContinue, onClick = onAutoContinue, modifier = rowModifier) { Text(stringResource(R.string.tv_settings_auto_continue_format, stringResource(if (state.autoContinue) R.string.tv_state_on else R.string.tv_state_off))) }
-                TvNavigationItem(selected = state.danmakuEnabled, onClick = onDanmaku, modifier = rowModifier) { Text(stringResource(R.string.tv_settings_danmaku_format, stringResource(if (state.danmakuEnabled) R.string.tv_state_on else R.string.tv_state_off))) }
-                Text(stringResource(R.string.tv_settings_quality_hint), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary)
+                TvSetting(R.string.tv_setting_auto, hint = R.string.tv_setting_auto_hint, checked = state.autoContinue, onClick = onAutoContinue)
+                TvSetting(R.string.tv_auto_related, checked = options.autoRelated) { onPlayback(options.copy(autoRelated = !options.autoRelated)) }
+                TvSetting(R.string.tv_setting_dm, hint = R.string.tv_setting_dm_hint, checked = state.danmakuEnabled, onClick = onDanmaku)
+                TvSetting(R.string.tv_seek_preview, checked = options.seekPreview) { onPlayback(options.copy(seekPreview = !options.seekPreview)) }
+                TvSetting(R.string.tv_mini_progress, checked = options.miniProgress) { onPlayback(options.copy(miniProgress = !options.miniProgress)) }
+                TvSetting(R.string.tv_clock, checked = options.clock) { onPlayback(options.copy(clock = !options.clock)) }
+                TvSetting(R.string.tv_show_controls, checked = options.showControls) { onPlayback(options.copy(showControls = !options.showControls)) }
             }
             SettingSection.Visual -> {
-                TvAppButton({ manageRegions = true }, rowModifier) { Text(stringResource(R.string.tv_region_manage)) }
+                TvSetting(R.string.tv_settings_language_label, value = currentLanguageLabel) { languageDialog = true }
+                TvSetting(R.string.tv_region_manage) { manageRegions = true }
                 if (manageRegions) TvRegionManager(state.regions, onRegions) { manageRegions = false }
-                TvNavigationItem(state.reduceMotion, onReduceMotion, rowModifier) { Text(stringResource(R.string.tv_settings_reduce_motion_format, stringResource(if (state.reduceMotion) R.string.tv_state_on else R.string.tv_state_off))) }
-                // 全局模糊总开关：关闭后氛围背景与所有玻璃面板回退官方 MD3 纯色表面。
-                TvNavigationItem(state.simpleEffects, onSimpleEffects, rowModifier) { Text(stringResource(R.string.tv_settings_blur_format, stringResource(if (state.simpleEffects) R.string.tv_state_off else R.string.tv_state_on))) }
-                TvNavigationItem(state.dynamicColor, onDynamicColor, rowModifier) { Text(stringResource(R.string.tv_settings_dynamic_color_format, stringResource(if (state.dynamicColor) R.string.tv_settings_dynamic_color_follow else R.string.tv_state_off))) }
-                TvAppButton(onClick = { densityDialog = true }, modifier = rowModifier) { Text(stringResource(R.string.tv_settings_grid_density_format, gridDensityLabel(state.gridDensity))) }
-                TvAppButton(onClick = { languageDialog = true }, modifier = rowModifier) { Text(stringResource(R.string.tv_settings_language_format, currentLanguageLabel)) }
-                Text(stringResource(R.string.tv_settings_visual_hint), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary)
+                TvSetting(R.string.tv_settings_grid_density_label, value = gridDensityLabel(state.gridDensity)) { densityDialog = true }
+                TvSetting(R.string.tv_setting_motion, checked = state.reduceMotion, onClick = onReduceMotion)
+                TvSetting(R.string.tv_setting_blur, hint = R.string.tv_settings_visual_hint, checked = !state.simpleEffects, onClick = onSimpleEffects)
+                TvSetting(R.string.tv_setting_colors, hint = R.string.tv_settings_dynamic_color_follow, checked = state.dynamicColor, onClick = onDynamicColor)
             }
-            SettingSection.Plugins -> {
+            SettingSection.Network -> {
+                TvUpdateSourceSetting()
+                TvLanSettings(state.filters, onFilters)
+            }
+            SettingSection.Other -> {
+                TvSetting(R.string.tv_setting_history, checked = state.privacyMode, onClick = onPrivacy)
+                Text(stringResource(R.string.tv_plugins), Modifier.padding(12.dp), style = MaterialTheme.typography.titleMedium)
                 TvPluginCenter(state.plugins, onPlugin, onSponsor)
-            }
-            SettingSection.Filters -> {
                 val filters = state.filters
-                TvLanSettings(filters, onFilters)
                 val fields = mapOf(R.string.tv_filter_titles to filters.titles,
                     R.string.tv_filter_creators to filters.creators, R.string.tv_filter_mids to filters.mids,
                     R.string.tv_filter_danmaku to filters.danmaku)
-                fields.forEach { (id, value) ->
-                    TvAppButton({ filterEditor = id }, rowModifier) {
-                        Text(stringResource(id) + if (value.isBlank()) "" else " · $value",
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+                fields.forEach { (id, value) -> TvSetting(id, value = value) { filterEditor = id } }
                 filterEditor?.let { id ->
                     TvFilterEditor(stringResource(id), fields.getValue(id), { value ->
                         onFilters(when (id) {
@@ -285,22 +265,31 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
                     }, { filterEditor = null })
                 }
             }
-            SettingSection.Privacy -> {
-                TvNavigationItem(selected = state.privacyMode, onClick = onPrivacy, modifier = rowModifier) { Text(stringResource(R.string.tv_settings_privacy_mode_format, stringResource(if (state.privacyMode) R.string.tv_state_on else R.string.tv_state_off))) }
-                TvAppButton(onClearImages, rowModifier) { Text(stringResource(R.string.tv_clear_images)) }
-                TvAppButton({ confirmClear = true }, rowModifier) { Text(stringResource(R.string.tv_clear_local)) }
+            SettingSection.Storage -> {
+                TvSetting(R.string.tv_clear_images, hint = R.string.tv_setting_images_hint, onClick = onClearImages)
+                TvSetting(R.string.tv_clear_local, hint = R.string.tv_setting_local_hint) { confirmClear = true }
                 if (confirmClear) TvChoiceDialog(stringResource(R.string.tv_clear_local_confirm),
                     listOf(false to stringResource(R.string.tv_action_cancel), true to stringResource(R.string.tv_action_confirm_clear)),
                     { confirmClear = false }, { if (it) onClearLocal() })
-                TvAppButton(onClick = onClearSearchHistory, modifier = rowModifier) { Text(stringResource(R.string.tv_action_clear_search_history)) }
+                TvSetting(R.string.tv_action_clear_search_history, hint = R.string.tv_setting_search_hint, onClick = onClearSearchHistory)
             }
-            SettingSection.About -> {
+            SettingSection.Info -> {
                 val context = androidx.compose.ui.platform.LocalContext.current
                 val version = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
-                Text(stringResource(R.string.tv_settings_version_format, version), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.tv_setting_device), style = MaterialTheme.typography.titleLarge)
+                run {
+                    Text("${android.os.Build.MANUFACTURER}  ${android.os.Build.MODEL}")
+                    Text("Android ${android.os.Build.VERSION.RELEASE}  ·  API ${android.os.Build.VERSION.SDK_INT}")
+                    Text(android.os.Build.SUPPORTED_ABIS.joinToString())
+                }
+                Text(stringResource(R.string.tv_setting_version), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.tv_settings_version_format, version))
+                TvSetting(R.string.tv_action_feedback) { feedback = true }
+            }
+            SettingSection.About -> {
+                Text("BiliPai TV", Modifier.padding(12.dp), style = MaterialTheme.typography.titleLarge)
                 TvUpdateSettings()
-                TvAppButton({ feedback = true }, rowModifier) { Text(stringResource(R.string.tv_action_feedback)) }
+                TvSetting(R.string.tv_action_feedback) { feedback = true }
             }
         }
     }
@@ -311,12 +300,12 @@ internal fun TvSettingsContent(state: TvUiState, requester: FocusRequester, onQu
             FocusButton(stringResource(R.string.tv_action_close), dismiss, focus)
         }
     }
-    if (chooseQuality) TvChoiceDialog(stringResource(R.string.tv_settings_default_quality_label), VideoQuality.entries.map { it.code to it.tvLocalizedLabel() },
+    if (chooseQuality) TvSettingChoice(stringResource(R.string.tv_settings_default_quality_label), VideoQuality.entries.map { it.code to it.tvLocalizedLabel() },
         onDismiss = { chooseQuality = false }, onChoose = onQuality, selectedValue = state.quality)
-    if (densityDialog) TvChoiceDialog(stringResource(R.string.tv_settings_grid_density_label), GRID_DENSITY_STEPS.map { it to gridDensityLabel(it) },
+    if (densityDialog) TvSettingChoice(stringResource(R.string.tv_settings_grid_density_label), GRID_DENSITY_STEPS.map { it to gridDensityLabel(it) },
         onDismiss = { densityDialog = false }, onChoose = { densityDialog = false; onDensity(it) },
         selectedValue = state.gridDensity)
-    if (languageDialog) TvChoiceDialog(
+    if (languageDialog) TvSettingChoice(
         stringResource(R.string.tv_settings_language_label),
         listOf(
             "" to stringResource(R.string.tv_settings_language_system),
@@ -395,14 +384,6 @@ internal fun TvDialogFrame(onDismiss: () -> Unit, content: @Composable (dismiss:
     }
 }
 
-
-@Composable
-private fun PlaybackToggle(@androidx.annotation.StringRes label: Int, value: Boolean, change: (Boolean) -> Unit) {
-    TvNavigationItem(value, { change(!value) }, Modifier.fillMaxWidth()) {
-        Text(stringResource(label), Modifier.weight(1f))
-        Text(stringResource(if (value) R.string.tv_state_on else R.string.tv_state_off))
-    }
-}
 
 @Composable
 private fun TvFilterEditor(title: String, initial: String, save: (String) -> Unit, close: () -> Unit) {

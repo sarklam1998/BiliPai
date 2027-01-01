@@ -329,7 +329,8 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         TvSearchInput(state, contentFocus, {
             model.search(it)
             enteringQuery = false
-        }, onSuggest = model::querySuggest, navigationFocus = navigationFocus)
+        }, onSuggest = model::querySuggest, navigationFocus = navigationFocus,
+            onDelete = model::deleteSearchHistory, onClear = model::clearSearchHistory)
         return
     }
     var searchFilterDialog by remember(state.route.key) { mutableStateOf<String?>(null) }
@@ -394,8 +395,14 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         }
         else -> null
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = if (search) 0.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (search) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp), verticalAlignment = Alignment.Bottom) {
+                TvPageTitle(state.query, Modifier.weight(1f), horizontal = 0.dp)
+                Text(stringResource(R.string.tv_loaded_count_format, state.catalog.items.size + state.catalog.users.size), Modifier.padding(bottom = 12.dp))
+            }
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
             Text(when (state.route.screen) {
                 TvScreen.Home -> stringResource(R.string.tv_recommended_for_you)
                 TvScreen.Popular -> stringResource(R.string.tv_screen_popular)
@@ -439,12 +446,25 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
         }
         if (state.route.screen == TvScreen.Popular) TvPopularFilters(state, model)
         if (state.route.screen == TvScreen.Search) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TvAppButton({ enteringQuery = true }, Modifier.focusRequester(contentFocus)) {
-                    Text(stringResource(R.string.tv_action_search_again))
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val users = state.catalog.searchUsers
+                androidx.tv.material3.TabRow(selectedTabIndex = if (users) 1 else 0) {
+                    listOf(R.string.tv_filter_video, R.string.tv_search_user).forEachIndexed { index, label ->
+                        val selected = users == (index == 1)
+                        androidx.tv.material3.Tab(selected = selected,
+                            modifier = (if (selected) Modifier.focusRequester(contentFocus) else Modifier).tvReturnFocus(),
+                            onFocus = {}, onClick = { model.switchSearchType(index == 1) }) {
+                            Text(stringResource(label), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
                 }
-                TvAppButton(onClick = { searchFilterDialog = "order" }) { Text(stringResource(R.string.tv_sort_label_format, state.catalog.searchOrder.tvLocalizedLabel())) }
-                TvAppButton(onClick = { searchFilterDialog = "duration" }) { Text(stringResource(R.string.tv_duration_label_format, state.catalog.searchDuration.tvLocalizedLabel())) }
+                if (!users) {
+                    TvAppButton({ searchFilterDialog = "order" }) { Text(state.catalog.searchOrder.tvLocalizedLabel()) }
+                    TvAppButton({ searchFilterDialog = "duration" }) { Text(state.catalog.searchDuration.tvLocalizedLabel()) }
+                }
+                TvAppButton({ enteringQuery = true }) { Text(stringResource(R.string.tv_action_search_again)) }
             }
         }
         state.catalog.error?.let { message ->
@@ -492,8 +512,8 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                     }
                 }
             }
-            state.route.screen == TvScreen.Followings && state.catalog.users.isNotEmpty() -> {
-                TvFollowingList(state.catalog, contentFocus, navigationFocus,
+            (search || state.route.screen == TvScreen.Followings) && state.catalog.users.isNotEmpty() -> {
+                TvFollowingList(state.catalog, if (search) remember { FocusRequester() } else contentFocus, navigationFocus,
                     { user -> model.openSpace(user.mid, user.uname) }, { model.focusItem(it, state.route.key) }, model::loadMore, Modifier.weight(1f))
             }
             state.catalog.items.isNotEmpty() -> key(state.catalog.resetVersion) { TvVideoGrid(state.catalog, if (state.route.screen == TvScreen.Search) remember { FocusRequester() } else contentFocus, navigationFocus,
@@ -512,7 +532,8 @@ private fun TvCatalogContent(state: TvUiState, contentFocus: FocusRequester, nav
                     contentFocus, Modifier.weight(1f), requestInitialFocus = state.resumeAction != "follow")
             }
             state.route.screen == TvScreen.Search && !state.catalog.loading && state.catalog.error == null && state.catalog.page > 0 -> TvStateFeedback(
-                stringResource(R.string.tv_search_no_results), stringResource(R.string.tv_action_search_again),
+                stringResource(if (state.catalog.searchUsers) R.string.tv_search_empty_user else R.string.tv_search_no_results),
+                stringResource(R.string.tv_action_search_again),
                 { enteringQuery = true }, remember { FocusRequester() }, Modifier.weight(1f))
             state.catalog.error != null && state.catalog.items.isEmpty() -> TvStateFeedback(state.catalog.error, stringResource(R.string.tv_action_reload), model::refresh,
                 if (search) remember { FocusRequester() } else contentFocus, Modifier.weight(1f))

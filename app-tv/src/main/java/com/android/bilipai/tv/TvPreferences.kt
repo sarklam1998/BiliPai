@@ -93,5 +93,6 @@ class TvPreferences(context: Context) {
         val clean = query.trim()
         if (clean.isNotBlank()) searchHistory = (listOf(clean) + searchHistory.filter { it != clean }).take(20)
     }
+    fun deleteSearchHistory(word: String) { searchHistory = searchHistory.filterNot { it == word } }
     fun clearSearchHistory() { searchHistory = emptyList() }
 }

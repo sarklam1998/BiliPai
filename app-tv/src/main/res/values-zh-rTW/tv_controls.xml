@@ -1,0 +1,28 @@
+<resources>
+    <string name="tv_category_player">播放器</string>
+    <string name="tv_category_ui">介面</string>
+    <string name="tv_category_network">網路</string>
+    <string name="tv_category_other">其他</string>
+    <string name="tv_category_storage">儲存空間</string>
+    <string name="tv_category_info">資訊</string>
+    <string name="tv_category_about">關於</string>
+    <string name="tv_setting_auto">自動連播</string>
+    <string name="tv_setting_dm">彈幕</string>
+    <string name="tv_setting_blur">模糊效果</string>
+    <string name="tv_setting_motion">減少動畫</string>
+    <string name="tv_setting_colors">動態取色</string>
+    <string name="tv_setting_history">暫停回報觀看記錄</string>
+    <string name="tv_setting_device">裝置資訊</string>
+    <string name="tv_setting_version">應用程式版本</string>
+    <string name="tv_setting_default_speed_hint">開啟影片時使用的播放速度</string>
+    <string name="tv_setting_codec_hint">目前影片無首選編碼時自動選擇其他編碼</string>
+    <string name="tv_setting_auto_hint">目前分 P 結束後播放下一 P</string>
+    <string name="tv_setting_dm_hint">開啟後在影片上顯示彈幕</string>
+    <string name="tv_setting_source_hint">用於檢查新版本和下載更新</string>
+    <string name="tv_setting_beta_hint">同時檢查正式版與預發佈版</string>
+    <string name="tv_setting_search_hint">刪除此裝置儲存的所有搜尋詞</string>
+    <string name="tv_setting_images_hint">刪除本機儲存的封面和頭像</string>
+    <string name="tv_setting_local_hint">僅移除此電視上的播放進度</string>
+    <string name="tv_search_user">使用者</string>
+    <string name="tv_search_empty_user">沒有找到相關使用者</string>
+</resources>

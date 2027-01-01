@@ -88,6 +88,7 @@ data class TvCatalogState(
     val historyCursor: HistoryCursor? = null,
     val offset: String = "", val users: List<FollowingUser> = emptyList(), val space: SpaceUserInfo? = null,
     val keyword: String = "", val viewed: Int = 0, val managing: Boolean = false,
+    val searchUsers: Boolean = false,
     val searchOrder: SearchOrder = SearchOrder.TOTALRANK, val searchDuration: SearchDuration = SearchDuration.ALL,
     // 历史类型筛选（all/video/pgc/live/article，与移动端 HistoryContentFilter 同值）；收藏夹内排序（mtime/view/pubtime）
     val historyFilter: String = "all", val favoriteOrder: String = "mtime",
@@ -626,7 +627,16 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                     }
                     TvScreen.Region -> VideoCatalogRepository.getRegionVideos(tid = previous.regionTid, page = page).getOrThrow()
                         .also { hasMore = it.size >= 30 }
-                    TvScreen.Search -> SearchRepository.search(query, order = previous.searchOrder,
+                    TvScreen.Search -> if (previous.searchUsers) {
+                        val (matches, info) = SearchRepository.searchUp(query, page).getOrThrow()
+                        val creators = matches.filter { it.mid > 0 }.map {
+                            FollowingUser(mid = it.mid, uname = it.uname, face = it.upic, sign = it.usign)
+                        }
+                        val count = users.size
+                        users = (users + creators).distinctBy { it.mid }
+                        hasMore = info.hasMore && users.size > count
+                        emptyList()
+                    } else SearchRepository.search(query, order = previous.searchOrder,
                         duration = previous.searchDuration, page = page).getOrThrow().let {
                         hasMore = it.second.hasMore; it.first
                     }
@@ -1137,6 +1147,16 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
     }
 
     /** 搜索筛选：仅搜索页生效，变更后重置分页重新搜索。 */
+    fun switchSearchType(users: Boolean) {
+        val current = mutableState.value
+        if (current.route.screen != TvScreen.Search || current.catalog.searchUsers == users) return
+        mutableState.update {
+            it.copy(catalog = TvCatalogState(searchUsers = users, searchOrder = it.catalog.searchOrder,
+                searchDuration = it.catalog.searchDuration))
+        }
+        loadCatalog(reset = true)
+    }
+
     fun updateSearchFilter(order: SearchOrder? = null, duration: SearchDuration? = null) {
         if (mutableState.value.route.screen != TvScreen.Search) return
         mutableState.update {
@@ -1235,6 +1255,11 @@ class TvAppViewModel(application: Application, private val savedState: SavedStat
                 feedback(str(R.string.tv_cache_error))
             }
         }
+    }
+
+    fun deleteSearchHistory(word: String) {
+        preferences.deleteSearchHistory(word)
+        mutableState.update { it.copy(searchHistory = preferences.searchHistory) }
     }
 
     fun clearSearchHistory() { preferences.clearSearchHistory(); mutableState.update { it.copy(searchHistory = emptyList()) } }

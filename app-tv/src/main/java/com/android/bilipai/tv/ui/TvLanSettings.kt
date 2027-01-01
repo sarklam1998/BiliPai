@@ -53,11 +53,11 @@ internal fun TvLanSettings(filters: TvContentFilters, save: (TvContentFilters) -
         open = granted
     }
     val source = remember { FocusRequester() }
-    TvAppButton({
+    TvSetting(R.string.tv_lan, Modifier.focusRequester(source), hint = R.string.tv_lan_hint) {
         if (Build.VERSION.SDK_INT >= 37 && context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK)
             != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         else { denied = false; open = true }
-    }, Modifier.fillMaxWidth().focusRequester(source)) { Text(stringResource(R.string.tv_lan)) }
+    }
     if (denied) Text(stringResource(R.string.tv_lan_unavailable))
     if (!open) return
 

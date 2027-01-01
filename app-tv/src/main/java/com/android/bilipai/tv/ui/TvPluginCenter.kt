@@ -45,23 +45,17 @@ internal fun TvPluginCenter(state: TvPluginState, toggle: (String) -> Unit, edit
     var choosing by remember { mutableStateOf(false) }
     tvPluginLabels.forEach { (id, label) ->
         val enabled = state.enabled[id] ?: return@forEach
-        TvNavigationItem(enabled, { toggle(id) }, full) {
-            Text(stringResource(label))
-            Spacer(Modifier.weight(1f))
-            Text(if (enabled) on else off)
-        }
+        TvSetting(label, checked = enabled) { toggle(id) }
     }
     Text(stringResource(R.string.tv_plugin_hint), style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(stringResource(R.string.tv_plugin_sponsor), style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
-    TvAppButton({ edit(null) }, full) {
-        Text(stringResource(R.string.tv_skip_mode), Modifier.weight(1f))
-        Text(stringResource(if (sponsor.automatic) R.string.tv_sponsor_auto else R.string.tv_sponsor_ask))
-    }
-    TvAppButton({ choosing = true }, full.focusRequester(source)) {
-        Text(stringResource(R.string.tv_sponsor_categories, sponsor.categories.size))
-    }
+    TvSetting(R.string.tv_skip_mode,
+        value = stringResource(if (sponsor.automatic) R.string.tv_sponsor_auto else R.string.tv_sponsor_ask)) { edit(null) }
+    androidx.tv.material3.ListItem(selected = false, onClick = { choosing = true },
+        modifier = full.focusRequester(source).tvReturnFocus(), enabled = LocalTvInteractive.current,
+        headlineContent = { Text(stringResource(R.string.tv_sponsor_categories, sponsor.categories.size)) })
     if (choosing) TvDialogFrame({ choosing = false; source.requestFocus() }) { dismiss ->
         val focus = remember { FocusRequester() }
         val interactive = LocalTvInteractive.current

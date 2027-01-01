@@ -14,11 +14,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -48,33 +43,31 @@ private fun TvUpdateSource.label() =
     if (this == TvUpdateSource.Direct) stringResource(R.string.tv_update_direct) else host
 
 @Composable
-internal fun TvUpdateSettings(model: TvUpdateViewModel = viewModel()) {
+internal fun TvUpdateSourceSetting(model: TvUpdateViewModel = viewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     var chooseSource by remember { mutableStateOf(false) }
     val sourceFocus = remember { FocusRequester() }
-    val row = Modifier.fillMaxWidth()
-    TvAppButton({ chooseSource = true }, row.focusRequester(sourceFocus),
-        enabled = state.phase != TvUpdatePhase.Downloading) {
-        Text(stringResource(R.string.tv_update_source_format, state.source.label()))
-    }
+    TvSetting(R.string.tv_update_source, Modifier.focusRequester(sourceFocus), hint = R.string.tv_setting_source_hint,
+        value = state.source.label(), enabled = state.phase != TvUpdatePhase.Downloading) { chooseSource = true }
     if (chooseSource) {
-        TvChoiceDialog(stringResource(R.string.tv_update_source),
+        TvSettingChoice(stringResource(R.string.tv_update_source),
             TvUpdateSource.entries.map { it to it.label() },
             onDismiss = { chooseSource = false; sourceFocus.requestFocus() },
             onChoose = model::select, selectedValue = state.source)
     }
-    TvAppButton(model::toggleBeta, row.semantics {
-        role = Role.Switch
-        toggleableState = ToggleableState(state.includeBeta)
-    }, enabled = state.phase != TvUpdatePhase.Downloading) {
-        Text(stringResource(R.string.tv_update_include_beta) + "  " +
-            stringResource(if (state.includeBeta) R.string.tv_state_on else R.string.tv_state_off))
-    }
-    TvAppButton(model::check, row, isLoading = state.busy) { Text(stringResource(R.string.tv_action_check_update)) }
+}
+
+@Composable
+internal fun TvUpdateSettings(model: TvUpdateViewModel = viewModel()) {
+    val state by model.state.collectAsStateWithLifecycle()
+    TvSetting(R.string.tv_update_include_beta, checked = state.includeBeta, hint = R.string.tv_setting_beta_hint,
+        enabled = state.phase != TvUpdatePhase.Downloading, onClick = model::toggleBeta)
+    TvSetting(R.string.tv_action_check_update, enabled = !state.busy,
+        value = if (state.busy) stringResource(R.string.tv_processing) else null, onClick = model::check)
     if (state.phase == TvUpdatePhase.Current) Text(stringResource(R.string.tv_update_none))
     if (state.phase == TvUpdatePhase.Failed) Text(stringResource(R.string.tv_update_check_failed), color = MaterialTheme.colorScheme.error)
     state.release?.let { release ->
-        TvAppButton(model::show, row) { Text(stringResource(R.string.tv_update_new_version, release.version)) }
+        TvAppButton(model::show, Modifier.fillMaxWidth()) { Text(stringResource(R.string.tv_update_new_version, release.version)) }
         if (state.phase == TvUpdatePhase.Downloading) TvUpdateProgress(state)
     }
 }

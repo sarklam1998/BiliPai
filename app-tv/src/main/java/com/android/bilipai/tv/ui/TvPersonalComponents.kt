@@ -108,7 +108,7 @@ internal fun TvFollowingList(catalog: TvCatalogState, requester: FocusRequester,
                 Text(user.uname + user.sign.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), maxLines = 2)
             }
         }
-        if (catalog.hasMore) item { TvAppButton(onMore, isLoading = catalog.loading) { Text(stringResource(R.string.tv_action_load_more_following)) } }
+        if (catalog.hasMore) item { TvAppButton(onMore, isLoading = catalog.loading) { Text(stringResource(if (catalog.searchUsers) R.string.tv_action_load_next_page else R.string.tv_action_load_more_following)) } }
     }
 }
 
