@@ -107,4 +107,10 @@
     <string name="tv_diag_decoder">Decoder</string>
     <string name="tv_diag_bitrate">Video bitrate</string>
     <string name="tv_diag_receive">Media received</string>
+    <string name="tv_touch_seek">Release to seek to %1$s</string>
+    <string name="tv_touch_hint">Tap or drag to seek</string>
+    <string name="tv_touch_volume">Media volume %1$d%%</string>
+    <string name="tv_touch_brightness">Brightness %1$d%%</string>
+    <string name="tv_touch_volume_fixed">Use your device or remote to adjust volume</string>
+    <string name="tv_touch_brightness_fixed">Brightness control unavailable</string>
 </resources>

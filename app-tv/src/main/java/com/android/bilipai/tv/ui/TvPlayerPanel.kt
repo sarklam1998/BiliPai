@@ -54,7 +54,7 @@ internal fun <T> TvPlayerPanel(
             true
         }, contentAlignment = Alignment.CenterEnd) {
             val width = (maxWidth * .40f).coerceIn(334.dp, 496.dp).coerceAtMost(maxWidth)
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+            Box(Modifier.fillMaxSize().tvTouch(onClick = onDismiss).background(Brush.horizontalGradient(
                 0f to Color.Transparent, .55f to Color.Black.copy(alpha = .18f), 1f to TvMediaColors.Deep)))
             Column(Modifier.width(width).fillMaxHeight().background(TvMediaColors.Deep.copy(alpha = .96f))
                 .safeDrawingPadding().padding(horizontal = 18.dp, vertical = 16.dp).testTag("tv-player-panel"),

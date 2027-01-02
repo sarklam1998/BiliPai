@@ -101,15 +101,16 @@ internal fun TvPlayerMenu(
             }
             true
         }, contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.matchParentSize().tvTouch(onClick = close))
             Row(Modifier.fillMaxHeight().background(Color.Black.copy(alpha = .5f)).testTag("tv-player-menu"),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (compact) key(item.title) {
                     val active = depth == TvMenuDepth.Values
                     if (item.stepper) {
                         Column(Modifier.width(216.dp).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("▲", color = Color.White)
+                            StepArrow(true) { depth = TvMenuDepth.Values; item.apply(item.step(true)) }
                             MenuRow(item.labels[item.selected], true, target(active), active) { depth = TvMenuDepth.Values }
-                            Text("▼", color = Color.White)
+                            StepArrow(false) { depth = TvMenuDepth.Values; item.apply(item.step(false)) }
                         }
                     } else {
                         Column(Modifier.width(216.dp).verticalScroll(rememberScrollState()).padding(vertical = 120.dp, horizontal = 8.dp),
@@ -163,12 +164,20 @@ internal fun TvPlayerMenu(
 }
 
 @Composable
+private fun StepArrow(up: Boolean, step: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(48.dp).testTag(if (up) "tv-step-up" else "tv-step-down")
+        .tvTouch(onClick = step), contentAlignment = Alignment.Center) {
+        Text(if (up) "▲" else "▼", color = Color.White)
+    }
+}
+
+@Composable
 private fun MenuRow(
     label: String, selected: Boolean, modifier: Modifier, active: Boolean,
     icon: ImageVector? = null, choose: () -> Unit,
 ) {
     DenseListItem(selected = selected, onClick = choose, modifier = modifier.fillMaxWidth()
-        .focusProperties { canFocus = active }, headlineContent = {
+        .tvTouch(onClick = choose).focusProperties { canFocus = active }, headlineContent = {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (icon != null) Icon(icon, label, Modifier.size(32.dp))
             else Text(label, style = MaterialTheme.typography.titleLarge, maxLines = 1,

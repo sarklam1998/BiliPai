@@ -23,7 +23,6 @@ import kotlinx.coroutines.launch
 import com.android.bilipai.tv.TvStartupTiming
 import com.android.bilipai.tv.tvLoadControl
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -286,6 +285,8 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
     if (currentPages != null) SideEffect { lastPages = currentPages }
     val pages = currentPages ?: lastPages
     val seekEnabled = state.canSeek && state.durationMs > 0
+    var touchSeek by remember(activeCid) { mutableStateOf<Long?>(null) }
+    val previewMs = touchSeek ?: pendingSeek
     LaunchedEffect(cid, seekEnabled) {
         if (!seekEnabled && pendingSeek != null) {
             pendingSeek = null
@@ -307,17 +308,32 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
             restoreFocus = null
         } else rootFocus.requestFocus()
     }
-    LaunchedEffect(controls, lastInteraction, dialog, pendingSeek, state.playing) {
-        if (controls && dialog == null && pendingSeek == null && state.playing) {
+    LaunchedEffect(controls, lastInteraction, dialog, previewMs != null, state.playing) {
+        if (controls && dialog == null && previewMs == null && state.playing) {
             delay(8_000); controls = false
         }
     }
 
-    val sponsor = rememberTvSponsor(sponsorOptions, state, session, activeCid, dialog != null || pendingSeek != null)
+    val sponsor = rememberTvSponsor(sponsorOptions, state, session, activeCid, dialog != null || previewMs != null)
     val skipPrompt = sponsor.prompt?.takeIf { !controls }
     fun showDetail() { session.pause(); session.tick(); onDetail(session.state.value) }
     fun leavePlayer() { session.pause(); session.tick(); onBack(session.state.value) }
     fun interact() { lastInteraction = android.os.SystemClock.elapsedRealtime() }
+    fun touchInteraction() {
+        interact()
+        if (state.status == PlaybackStatus.Ended) { cancelled = true; upcoming = null }
+    }
+    fun commitSeek(position: Long) {
+        val current = session.state.value
+        if (!current.canSeek || current.durationMs <= 0 || (current.status != PlaybackStatus.Ready && current.status != PlaybackStatus.Ended)) return
+        val target = position.coerceIn(0, current.durationMs)
+        sponsor.onUserSeek(target)
+        session.seekTo(target)
+        session.tick()
+        pendingSeek = null
+        touchSeek = null
+        touchInteraction()
+    }
     fun closePanel() { interact(); dialog = null }
     fun openPanel(panel: PlayerDialog, focus: FocusRequester) {
         if (state.status == PlaybackStatus.Ended) { cancelled = true; upcoming = null }
@@ -384,8 +400,8 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                         dialog != null -> false
                         pendingSeek != null -> {
                             if (key.action == KeyEvent.ACTION_UP) {
-                                pendingSeek?.let { sponsor.onUserSeek(it); session.seekTo(it); session.tick() }
-                                restoreFocus = seekFocus; pendingSeek = null; interact()
+                                restoreFocus = seekFocus
+                                pendingSeek?.let(::commitSeek)
                             }
                             true
                         }
@@ -423,16 +439,36 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
         if (danmakuEnabled && showExtras) {
             TvDanmakuOverlay(blocked = blockedDanmaku, options = playback, session = session, state = state, cid = activeCid, settings = danmakuSettings.copy(spacing = playback.dmSpacing), modifier = Modifier.fillMaxSize())
         }
+        TvVideoTouchLayer(
+            enabled = state.status != PlaybackStatus.Failed && dialog == null,
+            mediaKey = activeCid, seekable = seekEnabled, durationMs = state.durationMs,
+            position = { session.player.currentPosition }, previewMs = touchSeek,
+            preview = { touchSeek = it }, commit = ::commitSeek, interact = ::touchInteraction,
+            tap = {
+                touchInteraction()
+                if (pendingSeek != null) pendingSeek = null else controls = !controls
+            },
+            doubleTap = {
+                touchInteraction()
+                pendingSeek = null
+                if (state.status == PlaybackStatus.Ready || state.status == PlaybackStatus.Ended) {
+                    session.togglePlayPause()
+                    controls = !session.requestedPlaying
+                }
+            },
+        )
         val sponsorMessage = skipPrompt?.let { stringResource(R.string.tv_sponsor_prompt, it.categoryName) }
             ?: sponsor.notice
-        if (sponsorMessage != null && upcoming == null && pendingSeek == null) {
+        if (sponsorMessage != null && upcoming == null && previewMs == null) {
             Text(sponsorMessage, modifier = Modifier.align(Alignment.TopStart).padding(24.dp)
+                .tvTouch(enabled = skipPrompt != null) { sponsor.skip() }
                 .background(TvMediaColors.PanelStrong, TvUiTokens.shape(ContainerLevel.Card)).padding(16.dp),
                 color = Color.White, style = MaterialTheme.typography.titleMedium)
         }
         upcoming?.let { candidate ->
             Text(stringResource(R.string.tv_next_related, countdown, candidate.title),
                 modifier = Modifier.align(Alignment.TopCenter).padding(24.dp)
+                    .tvTouch { cancelled = true; upcoming = null }
                     .background(TvMediaColors.PanelStrong, TvUiTokens.shape(ContainerLevel.Card)).padding(16.dp),
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -445,11 +481,13 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                 drawSponsorMarkers(sponsor.markers, state.durationMs, size.height)
             }
         }
-        if (controls && dialog == null && pendingSeek == null && state.status != PlaybackStatus.Failed &&
+        val touchBack = usingTvTouch() && dialog == null && previewMs == null &&
+            (controls || state.status == PlaybackStatus.Failed) && upcoming == null && sponsorMessage == null
+        if (controls && dialog == null && previewMs == null && state.status != PlaybackStatus.Failed &&
             sponsorMessage == null && upcoming == null) {
             Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(TvMediaColors.Deep.copy(alpha = .92f), Color.Transparent)))
-                .padding(start = 32.dp, end = if (playback.clock) 144.dp else 32.dp, top = 20.dp, bottom = 36.dp),
+                .padding(start = if (touchBack) 64.dp else 32.dp, end = if (playback.clock) 144.dp else 32.dp, top = 20.dp, bottom = 36.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(state.info?.title ?: route.label, color = Color.White,
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
@@ -461,6 +499,9 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                     color = Color.White.copy(alpha = .85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (touchBack) {
+            TvTouchBack(Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 12.dp), Color.White, ::leavePlayer)
+        }
         if (playback.clock) {
             AndroidView(factory = { ctx -> android.widget.TextClock(ctx).apply {
                 format12Hour = "h:mm a"
@@ -470,11 +511,9 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
             } }, modifier = Modifier.align(Alignment.TopEnd).padding(20.dp))
         }
         if (playback.seekPreview) {
-            TvSeekPreview(state.info?.bvid.orEmpty(), activeCid, pendingSeek, state.durationMs,
+            TvSeekPreview(state.info?.bvid.orEmpty(), activeCid, previewMs, state.durationMs,
                 Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
         }
-        // A pointer has its own activation surface; the native video view never owns D-pad focus.
-        if (!controls && state.status != PlaybackStatus.Failed) Box(Modifier.fillMaxSize().clickable { interact(); controls = true })
         if (showExtras && subtitles.cid == activeCid) TvSubtitleOverlay(session, subtitles.cues, controls && dialog == null, playback)
         if (state.status == PlaybackStatus.Loading || state.status == PlaybackStatus.Recovering || state.buffering) {
             Text(state.recoveryStage ?: stringResource(if (state.status == PlaybackStatus.Recovering) R.string.tv_player_recovering else R.string.tv_loading), modifier = Modifier.align(Alignment.Center).background(TvMediaColors.Panel, TvUiTokens.shape(ContainerLevel.Card)).padding(20.dp))
@@ -509,7 +548,9 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                     positionMsProvider = { playbackState.value.positionMs },
                     bufferedPositionMsProvider = { playbackState.value.bufferedPositionMs },
                     durationMs = state.durationMs,
-                    previewPositionMs = pendingSeek,
+                    previewPositionMs = previewMs,
+                    onTouchPreview = { touchSeek = it; interact() },
+                    onTouchSeek = ::commitSeek,
                     markers = sponsor.markers,
                     canSeek = seekEnabled,
                     onStartPreview = { pendingSeek = state.positionMs; interact() },
@@ -566,7 +607,7 @@ internal fun TvPlayerRoute(route: TvRoute, defaultQuality: Int, autoContinue: Bo
                 }
             }
         }
-        if (dialog == null && pendingSeek == null) {
+        if (dialog == null && previewMs == null) {
             TvPlayerDiagnostics(session, state, stage, playback.insight, controls, meter.bitsPerSecond,
                 Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = if (controls) 202.dp else 18.dp))
         }
@@ -709,7 +750,8 @@ private fun PlaybackAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Button(onClick, modifier.height(46.dp).semantics { contentDescription = description }, enabled = enabled,
+    Button(onClick, modifier.height(46.dp).tvTouch(enabled, onClick = onClick)
+        .semantics { contentDescription = description }, enabled = enabled && LocalTvInteractive.current,
         shape = ButtonDefaults.shape(shape = RoundedCornerShape(10.dp)),
         colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Color.White,
             focusedContainerColor = MaterialTheme.colorScheme.primary, focusedContentColor = MaterialTheme.colorScheme.onPrimary),

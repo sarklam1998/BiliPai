@@ -107,4 +107,10 @@
     <string name="tv_diag_decoder">解码器</string>
     <string name="tv_diag_bitrate">视频码率</string>
     <string name="tv_diag_receive">音视频接收</string>
+    <string name="tv_touch_seek">松手跳转到 %1$s</string>
+    <string name="tv_touch_hint">点按或拖动进度条</string>
+    <string name="tv_touch_volume">媒体音量 %1$d%%</string>
+    <string name="tv_touch_brightness">亮度 %1$d%%</string>
+    <string name="tv_touch_volume_fixed">请用设备或遥控器调节音量</string>
+    <string name="tv_touch_brightness_fixed">当前窗口无法调节亮度</string>
 </resources>

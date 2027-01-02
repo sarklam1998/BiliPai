@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import com.android.bilipai.tv.ui.isTvConfirmKey
+import com.android.bilipai.tv.ui.tvTrackTouch
+import com.android.bilipai.tv.ui.usingTvTouch
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,10 +65,13 @@ internal fun TvPlaybackProgress(
     canSeek: Boolean,
     onStartPreview: () -> Unit,
     modifier: Modifier = Modifier,
+    onTouchPreview: (Long?) -> Unit = {},
+    onTouchSeek: ((Long) -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val interactive = canSeek && durationMs > 0
+    val touch = usingTvTouch() && onTouchSeek != null
     val trackHeight = if (focused || previewPositionMs != null) TvUiTokens.focusedProgressTrackHeight
         else TvUiTokens.progressTrackHeight
     val panelShape = TvUiTokens.shape(com.android.purebilibili.core.ui.ContainerLevel.Card)
@@ -87,6 +92,7 @@ internal fun TvPlaybackProgress(
                 panelShape,
             )
             .padding(horizontal = TvUiTokens.cardPadding, vertical = 6.dp)
+            .tvTrackTouch(interactive && onTouchSeek != null, durationMs, onTouchPreview) { onTouchSeek?.invoke(it) }
             .onFocusChanged { focused = it.isFocused }
             .focusProperties { canFocus = interactive }
             .onPreviewKeyEvent { event ->
@@ -118,7 +124,9 @@ internal fun TvPlaybackProgress(
             Spacer(Modifier.weight(1f))
             Text(
                 when {
+                    targetTime != null && touch -> stringResource(R.string.tv_touch_seek, targetTime)
                     targetTime != null -> stringResource(R.string.tv_seek_hint_preview_format, targetTime)
+                    interactive && touch -> stringResource(R.string.tv_touch_hint)
                     interactive -> stringResource(R.string.tv_seek_hint_adjust)
                     durationMs <= 0 -> stringResource(R.string.tv_seek_hint_unknown_duration)
                     else -> stringResource(R.string.tv_seek_hint_unsupported)

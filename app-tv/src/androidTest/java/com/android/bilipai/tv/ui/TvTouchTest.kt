@@ -16,6 +16,10 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipe
+import com.android.bilipai.tv.ui.components.TvPlaybackProgress
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.android.bilipai.tv.R
@@ -72,5 +76,47 @@ class TvTouchTest {
         }
         for (key in listOf("B", "A", "删除", "V", "搜索")) compose.onNodeWithTag("tv-key:$key").performTouchInput { click() }
         compose.runOnIdle { assertEquals(listOf("BV"), queries) }
+    }
+
+    @Test fun progressTapAndDragSeekOnceEachAndCancelLeavesPlaybackAlone() {
+        val commits = mutableListOf<Long>()
+        var preview: Long? = null
+        compose.setContent {
+            TvTheme {
+                TvPlaybackProgress(positionMsProvider = { 10_000L }, bufferedPositionMsProvider = { 15_000L },
+                    durationMs = 120_000L, previewPositionMs = null, canSeek = true,
+                    onStartPreview = {}, onTouchPreview = { preview = it }, onTouchSeek = { commits += it })
+            }
+        }
+        val bar = compose.onNodeWithTag("tv-seek")
+        bar.performTouchInput { click(center) }
+        bar.performTouchInput { swipe(center, centerRight) }
+        bar.performTouchInput { down(center); moveTo(centerRight); cancel() }
+        compose.runOnIdle {
+            assertEquals(2, commits.size)
+            assertTrue(commits.first() in 59_000L..61_000L)
+            assertTrue(commits.last() > 110_000L)
+            assertNull(preview)
+        }
+    }
+
+    @Test fun swipingVideoNeverInvokesTapOrDoubleTap() {
+        var taps = 0
+        val commits = mutableListOf<Long>()
+        compose.setContent {
+            TvTheme {
+                TvVideoTouchLayer(42L, true, 120_000L, { 10_000L }, null, {}, { commits += it },
+                    { taps++ }, { taps++ }, {})
+            }
+        }
+        compose.onNodeWithTag("tv-video-touch").performTouchInput {
+            swipe(center, centerRight)
+        }
+        compose.mainClock.advanceTimeBy(600)
+        compose.runOnIdle {
+            assertEquals(0, taps)
+            assertEquals(1, commits.size)
+            assertTrue(commits.single() in 38_000L..41_000L)
+        }
     }
 }
