@@ -157,7 +157,11 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
             TvScreen.Detail, TvScreen.Comments -> state.detail?.pic
             else -> null
         })
+        val pinned = state.route.screen in listOf(TvScreen.Home, TvScreen.Search) ||
+            homeSections.any { it.first == state.route.screen }
+        val touchBack = !pinned && usingTvTouch()
         Crossfade(targetState = state.route.key,
+            modifier = Modifier.padding(start = if (touchBack) 48.dp else 0.dp),
             animationSpec = tween(if (LocalTvReduceMotion.current) 0 else TvMotion.pageMs, easing = AppMotionEasing.Continuity),
             label = "tv-page") { routeKey ->
             // Crossfade retains the outgoing composition only for the duration of its exit.
@@ -202,10 +206,14 @@ private fun TvAppContent(state: TvUiState, viewModel: TvAppViewModel) {
                 }
             }
         }
+        if (touchBack && !railHasFocus) {
+            TvTouchBack(Modifier.align(Alignment.TopStart).padding(top = 16.dp),
+                MaterialTheme.colorScheme.onSurface, ::backFromContent)
+        }
         ActionFeedback(state, viewModel)
         TvSideRail(
             visible = railHasFocus,
-            pinned = state.route.screen in listOf(TvScreen.Home, TvScreen.Search) || homeSections.any { it.first == state.route.screen },
+            pinned = pinned,
             selectedScreen = if (state.route.screen == TvScreen.Home && state.catalog.homeTab > 0) TvScreen.Region else state.rootScreen,
             avatar = state.account?.face,
             contentFocus = focusReturn.requester ?: contentFocus,

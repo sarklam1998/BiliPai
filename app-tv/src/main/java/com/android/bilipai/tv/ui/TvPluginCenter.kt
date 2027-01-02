@@ -54,7 +54,7 @@ internal fun TvPluginCenter(state: TvPluginState, toggle: (String) -> Unit, edit
     TvSetting(R.string.tv_skip_mode,
         value = stringResource(if (sponsor.automatic) R.string.tv_sponsor_auto else R.string.tv_sponsor_ask)) { edit(null) }
     androidx.tv.material3.ListItem(selected = false, onClick = { choosing = true },
-        modifier = full.focusRequester(source).tvReturnFocus(), enabled = LocalTvInteractive.current,
+        modifier = full.focusRequester(source).tvReturnFocus().tvTouch { choosing = true }, enabled = LocalTvInteractive.current,
         headlineContent = { Text(stringResource(R.string.tv_sponsor_categories, sponsor.categories.size)) })
     if (choosing) TvDialogFrame({ choosing = false; source.requestFocus() }) { dismiss ->
         val focus = remember { FocusRequester() }

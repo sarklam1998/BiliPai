@@ -120,7 +120,7 @@ internal fun TvFolderGrid(
         LazyVerticalGrid(GridCells.Fixed(columns), state = scroll, contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
             itemsIndexed(catalog.folders, key = { _, folder -> folder.tvFolderKey() }) { index, folder ->
-                TvAppCard({ onOpen(folder) }, Modifier.fillMaxWidth()
+                TvAppCard({ onFocused(folder.tvFolderKey()); onOpen(folder) }, Modifier.fillMaxWidth()
                     .then(if (index == entry) Modifier.focusRequester(focus) else Modifier)
                     .focusProperties { if (index % columns == 0) left = navigation }
                     .onFocusChanged { if (it.isFocused) onFocused(folder.tvFolderKey()) }) {
@@ -152,7 +152,7 @@ internal fun TvFollowingList(catalog: TvCatalogState, requester: FocusRequester,
         LazyVerticalGrid(GridCells.Fixed(columns), state = scroll, contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             itemsIndexed(catalog.users, key = { _, user -> user.mid }) { index, user ->
-                TvAppCard({ onOpen(user) }, Modifier.fillMaxWidth()
+                TvAppCard({ onFocused("up:${user.mid}"); onOpen(user) }, Modifier.fillMaxWidth()
                     .then(if (index == entry) Modifier.focusRequester(requester) else Modifier)
                     .focusProperties { if (index % columns == 0) left = navigationFocus }
                     .onFocusChanged { if (it.isFocused) onFocused("up:${user.mid}") }) {

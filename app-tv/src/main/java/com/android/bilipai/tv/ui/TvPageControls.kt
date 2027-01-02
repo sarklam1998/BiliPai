@@ -50,7 +50,7 @@ internal fun TvSetting(
     onClick: () -> Unit,
 ) {
     ListItem(selected = false, onClick = onClick, enabled = enabled && LocalTvInteractive.current,
-        modifier = modifier.fillMaxWidth().tvReturnFocus(),
+        modifier = modifier.fillMaxWidth().tvReturnFocus().tvTouch(enabled, onClick = onClick),
         headlineContent = { Text(androidx.compose.ui.res.stringResource(title)) },
         supportingContent = if (hint == null) null else { { Text(androidx.compose.ui.res.stringResource(hint)) } },
         trailingContent = {
@@ -75,8 +75,10 @@ internal fun <T> TvSettingChoice(
             Column(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / 2).dp)
                 .verticalScroll(rememberScrollState()).padding(6.dp)) {
                 options.forEachIndexed { index, (value, label) ->
-                    ListItem(selected = value == selectedValue, onClick = { onChoose(value); dismiss() },
-                        modifier = Modifier.fillMaxWidth().then(if (selected == index) Modifier.focusRequester(focus) else Modifier),
+                    val select = { onChoose(value); dismiss() }
+                    ListItem(selected = value == selectedValue, onClick = select,
+                        modifier = Modifier.fillMaxWidth().tvTouch(onClick = select)
+                            .then(if (selected == index) Modifier.focusRequester(focus) else Modifier),
                         leadingContent = { RadioButton(selected = value == selectedValue, onClick = null) },
                         headlineContent = { Text(label) })
                 }

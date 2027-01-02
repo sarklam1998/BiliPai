@@ -110,7 +110,7 @@ internal fun TvSideRail(
                     focusedContentColor = colors.surface,
                 ),
                 contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(52.dp).testTag("tv-nav-${screen.name}")
+                modifier = Modifier.size(52.dp).tvTouch { onNavigate(screen) }.testTag("tv-nav-${screen.name}")
                     .then(if (selected) Modifier.focusRequester(navigationFocus) else Modifier)
                     .focusProperties { right = contentFocus },
             ) {

@@ -184,7 +184,11 @@ fun TvVideoGrid(
                     placementSpec = tween(180, easing = AppMotionEasing.Continuity),
                     fadeOutSpec = tween(120, easing = AppMotionEasing.Continuity),
                 )
-                TvVideoCard(video = item, onClick = { onOpen(item) }, showCoverProgress = showCoverProgress, modifier = itemModifier
+                TvVideoCard(video = item, onClick = {
+                    // A touch may open a different card from the last D-pad selection.
+                    if (state.focusedId != item.tvId()) onFocused(item.tvId())
+                    onOpen(item)
+                }, showCoverProgress = showCoverProgress, modifier = itemModifier
                     .focusRequester(if (index == entryIndex) contentFocus else requester)
                     .then(if (index == entryIndex) Modifier.focusRequester(requester) else Modifier)
                     .focusProperties { if (index % columns == 0) left = navigationFocus }

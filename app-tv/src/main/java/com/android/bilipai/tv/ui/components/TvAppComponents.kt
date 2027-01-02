@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.focusProperties
 import com.android.bilipai.tv.ui.LocalTvInteractive
 import com.android.bilipai.tv.ui.TvMotion
+import com.android.bilipai.tv.ui.tvTouch
 import com.android.purebilibili.core.ui.motion.AppMotionEasing
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
@@ -61,7 +62,8 @@ internal fun TvAppCard(
     Card(
         onClick = { if (interactive) onClick() },
         onLongClick = onLongClick?.let { longPress -> { if (interactive) longPress() } },
-        modifier = modifier.zIndex(if (focused) 1f else 0f).then(rememberReturnFocus(source, interactive)).focusProperties { canFocus = interactive }.graphicsLayer {
+        modifier = modifier.tvTouch(source = source, onLongClick = onLongClick, onClick = onClick)
+            .zIndex(if (focused) 1f else 0f).then(rememberReturnFocus(source, interactive)).focusProperties { canFocus = interactive }.graphicsLayer {
             scaleX = scale.value; scaleY = scale.value
         },
         shape = CardDefaults.shape(shape = shape),
@@ -97,7 +99,8 @@ internal fun TvAppButton(
     val source = remember { MutableInteractionSource() }
     Button(
         onClick = { if (interactive && !isLoading) onClick() },
-        modifier = modifier.then(rememberReturnFocus(source, interactive)).heightIn(min = TvUiTokens.minimumButtonHeight),
+        modifier = modifier.tvTouch(enabled && !isLoading, source, onClick = onClick)
+            .then(rememberReturnFocus(source, interactive)).heightIn(min = TvUiTokens.minimumButtonHeight),
         enabled = enabled && interactive,
         interactionSource = source,
         shape = ButtonDefaults.shape(shape = TvUiTokens.buttonShape),
@@ -127,7 +130,7 @@ internal fun TvNavigationItem(
         onClick = { if (interactive) onClick() },
         enabled = interactive,
         interactionSource = source,
-        modifier = modifier.then(rememberReturnFocus(source, interactive))
+        modifier = modifier.tvTouch(source = source, onClick = onClick).then(rememberReturnFocus(source, interactive))
             .heightIn(min = TvUiTokens.minimumButtonHeight)
             .semantics { this.selected = selected },
         shape = ButtonDefaults.shape(shape = MaterialTheme.shapes.medium),

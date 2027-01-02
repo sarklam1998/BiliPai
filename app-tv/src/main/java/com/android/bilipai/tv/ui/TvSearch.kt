@@ -93,31 +93,28 @@ private fun SearchKeyboard(
     val interactive = LocalTvInteractive.current
     val colors = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
-    var editable by remember { mutableStateOf(false) }
+    val touch = usingTvTouch()
     val search = remember { FocusRequester() }
     fun write(text: String) = edit(TextFieldValue(text, TextRange(text.length)))
-    LaunchedEffect(focused, interactive) {
-        editable = false
-        if (focused && interactive) {
+    LaunchedEffect(focused, interactive, touch) {
+        if (focused && interactive && !touch) {
             // Pass through the field without summoning the system keyboard during D-pad travel.
             delay(300)
-            editable = true
-            withFrameNanos { }
             ime?.show()
         }
     }
     Column(Modifier.width(280.dp).focusGroup().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        BasicTextField(value = draft, onValueChange = edit, singleLine = true, readOnly = !editable,
+        BasicTextField(value = draft, onValueChange = edit, singleLine = true, readOnly = !interactive,
             textStyle = MaterialTheme.typography.titleMedium.copy(color = colors.onSurface),
             cursorBrush = SolidColor(colors.primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = false),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = touch),
             keyboardActions = KeyboardActions(onSearch = { submit() }),
             modifier = Modifier.width(258.dp).height(56.dp).testTag("tv-search-input")
                 .focusProperties { canFocus = interactive }
                 .onFocusChanged {
                     focused = it.isFocused
-                    if (focused && draft.selection.end != draft.text.length) write(draft.text)
+                    if (!touch && focused && draft.selection.end != draft.text.length) write(draft.text)
                 }
                 .border(if (focused) 2.dp else 1.dp, if (focused) colors.primary else colors.border,
                     RoundedCornerShape(4.dp)).padding(horizontal = 16.dp)
@@ -161,8 +158,9 @@ private fun SearchKeyboard(
 
 @Composable
 private fun RemoteKey(label: String, modifier: Modifier, press: () -> Unit) {
+    val ime = LocalSoftwareKeyboardController.current
     Surface(onClick = press, enabled = LocalTvInteractive.current,
-        modifier = modifier.height(38.dp).testTag("tv-key:$label").tvReturnFocus()) {
+        modifier = modifier.height(38.dp).testTag("tv-key:$label").tvReturnFocus().tvTouch { ime?.hide(); press() }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(label, maxLines = 1) }
     }
 }
@@ -170,7 +168,7 @@ private fun RemoteKey(label: String, modifier: Modifier, press: () -> Unit) {
 @Composable
 private fun SearchTerm(text: String, modifier: Modifier = Modifier, deleting: Boolean = false, action: () -> Unit) {
     DenseListItem(selected = false, onClick = action, enabled = LocalTvInteractive.current,
-        modifier = modifier.fillMaxWidth().tvReturnFocus(),
+        modifier = modifier.fillMaxWidth().tvReturnFocus().tvTouch(onClick = action),
         headlineContent = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingContent = if (!deleting) null else { { Icon(Icons.Default.Delete, null, Modifier.size(16.dp)) } })
 }
@@ -194,10 +192,11 @@ private fun SearchHistory(words: List<String>, search: (String) -> Unit, delete:
         Row(Modifier.fillMaxWidth().padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.tv_search_recent), Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (deleting) IconButton({ confirm = true }, enabled = interactive) {
+            if (deleting) IconButton({ confirm = true }, Modifier.tvTouch { confirm = true }, enabled = interactive) {
                 Icon(Icons.Outlined.DeleteSweep, stringResource(R.string.tv_action_clear_search_history))
             }
-            IconButton({ if (words.isNotEmpty()) deleting = !deleting }, Modifier.focusRequester(mode).tvReturnFocus(),
+            val toggleDelete = { if (words.isNotEmpty()) deleting = !deleting }
+            IconButton(toggleDelete, Modifier.focusRequester(mode).tvReturnFocus().tvTouch(onClick = toggleDelete),
                 enabled = interactive) {
                 Icon(if (deleting) Icons.Default.Close else Icons.Default.Delete,
                     stringResource(if (deleting) R.string.tv_action_cancel else R.string.tv_search_delete))

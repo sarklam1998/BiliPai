@@ -143,6 +143,10 @@ private fun TvSettingsPanes(entry: FocusRequester, content: @Composable (Setting
                     androidx.tv.material3.ListItem(selected = active, enabled = interactive,
                         onClick = { options.requestFocus() },
                         modifier = Modifier.fillMaxWidth().testTag("tv-settings-category:$section")
+                            .tvTouch {
+                                selected = section
+                                categories.getValue(section).requestFocus()
+                            }
                             .focusRequester(categories.getValue(section))
                             .then(if (active) Modifier.focusRequester(entry) else Modifier)
                             .focusProperties { right = options }.tvReturnFocus()
